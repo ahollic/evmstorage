@@ -146,7 +146,7 @@ get contract variable value
 ```go
 import (
     "fmt"
-    "github.com/MetaplasiaTeam/storagescan"
+    "github.com/ahollic/storagescan"
     "github.com/ethereum/go-ethereum/common"
     "log"
 )
