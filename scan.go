@@ -551,7 +551,10 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 	switch s.UnitTyp.Typ() {
 	case IntTy:
-		si := s.UnitTyp.(*SolidityInt)
+		si, ok := s.UnitTyp.(*SolidityInt)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for IntTy: %T", s.UnitTyp)
+		}
 		return IntSliceValue{
 			slotIndex:     valueSlotIndex,
 			length:        length,
@@ -559,7 +562,10 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			f:             f,
 		}, nil
 	case UintTy:
-		su := s.UnitTyp.(*SolidityUint)
+		su, ok := s.UnitTyp.(*SolidityUint)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for UintTy: %T", s.UnitTyp)
+		}
 		return UintSliceValue{
 			slotIndex:     valueSlotIndex,
 			length:        length,
@@ -567,7 +573,10 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			f:             f,
 		}, nil
 	case BytesTy:
-		sb := s.UnitTyp.(*SolidityBytes)
+		sb, ok := s.UnitTyp.(*SolidityBytes)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for BytesTy: %T", s.UnitTyp)
+		}
 		return BytesSliceValue{
 			slotIndex:     valueSlotIndex,
 			length:        length,
@@ -575,7 +584,10 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			f:             f,
 		}, nil
 	case StructTy:
-		ss := s.UnitTyp.(*SolidityStruct)
+		ss, ok := s.UnitTyp.(*SolidityStruct)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for StructTy: %T", s.UnitTyp)
+		}
 		return StructSliceValue{
 			slotIndex:     valueSlotIndex,
 			length:        length,
@@ -602,14 +614,14 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			f:         f,
 		}, nil
 	case SliceTy:
-		{
-			ss := s.UnitTyp.(*SoliditySlice)
-			return ss.Value(f)
-
+		ss, ok := s.UnitTyp.(*SoliditySlice)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for SliceTy: %T", s.UnitTyp)
 		}
+		return ss.Value(f)
 
 	}
-	return nil, nil
+	return nil, fmt.Errorf("unsupported unit type for slice: %v", s.UnitTyp.Typ())
 
 }
 
@@ -654,7 +666,10 @@ func (s SolidityArray) Typ() SolidityTyp {
 func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	switch s.UnitTyp.Typ() {
 	case IntTy:
-		si := s.UnitTyp.(*SolidityInt)
+		si, ok := s.UnitTyp.(*SolidityInt)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for IntTy: %T", s.UnitTyp)
+		}
 		return IntSliceValue{
 			slotIndex:     s.SlotIndex,
 			length:        s.UnitLength,
@@ -662,7 +677,10 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			f:             f,
 		}, nil
 	case UintTy:
-		su := s.UnitTyp.(*SolidityUint)
+		su, ok := s.UnitTyp.(*SolidityUint)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for UintTy: %T", s.UnitTyp)
+		}
 		return UintSliceValue{
 			slotIndex:     s.SlotIndex,
 			length:        s.UnitLength,
@@ -670,7 +688,10 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			f:             f,
 		}, nil
 	case BytesTy:
-		sb := s.UnitTyp.(*SolidityBytes)
+		sb, ok := s.UnitTyp.(*SolidityBytes)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for BytesTy: %T", s.UnitTyp)
+		}
 		return BytesSliceValue{
 			slotIndex:     s.SlotIndex,
 			length:        s.UnitLength,
@@ -678,7 +699,10 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			f:             f,
 		}, nil
 	case StructTy:
-		ss := s.UnitTyp.(*SolidityStruct)
+		ss, ok := s.UnitTyp.(*SolidityStruct)
+		if !ok {
+			return nil, fmt.Errorf("unexpected type for StructTy: %T", s.UnitTyp)
+		}
 		return StructSliceValue{
 			slotIndex:     s.SlotIndex,
 			length:        s.UnitLength,
@@ -707,7 +731,7 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 	}
 
-	return nil, nil
+	return nil, fmt.Errorf("unsupported unit type for array: %v", s.UnitTyp.Typ())
 
 }
 
