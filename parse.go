@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/ethclient"
 	"math/big"
 	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 type StorageLayout struct {
@@ -41,10 +43,15 @@ type Contract struct {
 	Address common.Address `json:"address"`
 
 	RPCNode string `json:"rpc_node"`
+
 	// key is variable name, value is variable type
 	Variables map[string]Variable `json:"variables"`
 
 	StorageLayout StorageLayout `json:"storage_layout"`
+
+	// client holds the ethclient for connection reuse
+	client   *ethclient.Client
+	clientMu sync.Mutex
 }
 
 type VariableDesc struct {
@@ -60,7 +67,7 @@ func NewContract(address common.Address, rpcNode string) *Contract {
 	}
 }
 
-func (c Contract) ParseByStorageLayout(layOutJson string) (err error) {
+func (c *Contract) ParseByStorageLayout(layOutJson string) (err error) {
 	err = json.Unmarshal([]byte(layOutJson), &c.StorageLayout)
 	if err != nil {
 		err = fmt.Errorf("parse storage layout error: %v", err)
@@ -73,7 +80,10 @@ func (c Contract) ParseByStorageLayout(layOutJson string) (err error) {
 		sb.SetString(s.Slot, 10)
 		slotIndex := common.BigToHash(sb)
 
-		v := c.getVariableByVariableType(s.Type)
+		v, err := c.getVariableByVariableType(s.Type)
+		if err != nil {
+			return fmt.Errorf("get variable by type %s failed: %w", s.Type, err)
+		}
 		reflect.ValueOf(v).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(slotIndex))
 		if v.Len() < 256 && offset != 0 {
 			reflect.ValueOf(v).Elem().FieldByName("Offset").Set(reflect.ValueOf(uint(offset)))
@@ -84,11 +94,51 @@ func (c Contract) ParseByStorageLayout(layOutJson string) (err error) {
 	return
 }
 
-func (c Contract) GetVariableValue(name string) interface{} {
-	return c.Variables[name].Value(GenGetStorageValueFunc(context.Background(), c.RPCNode, c.Address))
+func (c *Contract) GetVariableValue(name string) (interface{}, error) {
+	v, ok := c.Variables[name]
+	if !ok {
+		return nil, fmt.Errorf("variable %q not found", name)
+	}
+	return v.Value(c.GetStorageAt)
 }
 
-func (c Contract) GetAllVariables() []VariableDesc {
+// initClient initializes the ethclient connection if not already initialized
+func (c *Contract) initClient() error {
+	c.clientMu.Lock()
+	defer c.clientMu.Unlock()
+
+	if c.client != nil {
+		return nil
+	}
+
+	cli, err := ethclient.Dial(c.RPCNode)
+	if err != nil {
+		return fmt.Errorf("dial rpc node failed: %w", err)
+	}
+	c.client = cli
+	return nil
+}
+
+// GetStorageAt retrieves the storage value at the given slot
+func (c *Contract) GetStorageAt(s common.Hash) ([]byte, error) {
+	if err := c.initClient(); err != nil {
+		return nil, err
+	}
+	return c.client.StorageAt(context.Background(), c.Address, s, nil)
+}
+
+// Close closes the ethclient connection
+func (c *Contract) Close() {
+	c.clientMu.Lock()
+	defer c.clientMu.Unlock()
+
+	if c.client != nil {
+		c.client.Close()
+		c.client = nil
+	}
+}
+
+func (c *Contract) GetAllVariables() []VariableDesc {
 	var variables []VariableDesc
 	for k, v := range c.Variables {
 		variables = append(variables, VariableDesc{
@@ -103,12 +153,12 @@ func (c Contract) GetAllVariables() []VariableDesc {
 	return variables
 }
 
-func (c Contract) getVariableByVariableType(vt string) Variable {
+func (c *Contract) getVariableByVariableType(vt string) (Variable, error) {
 	if vtForm, ok := c.StorageLayout.Types[vt]; ok {
 		switch vtForm.Encoding {
 		case "bytes":
 			// string
-			return &SolidityString{}
+			return &SolidityString{}, nil
 		case "inplace":
 			if vtForm.Base != "" {
 				// array
@@ -116,10 +166,14 @@ func (c Contract) getVariableByVariableType(vt string) Variable {
 				arrayMatch := arrayRegexp.FindStringSubmatch(vtForm.Label)
 				arraySize, _ := strconv.ParseUint(arrayMatch[2], 10, 64)
 
+				unitTyp, err := c.getVariableByVariableType(vtForm.Base)
+				if err != nil {
+					return nil, err
+				}
 				return &SolidityArray{
 					UnitLength: arraySize,
-					UnitTyp:    c.getVariableByVariableType(vtForm.Base),
-				}
+					UnitTyp:    unitTyp,
+				}, nil
 			}
 			// bytes1,uint256,int1
 			regExp := regexp.MustCompile(`(bytes|uint|int)(\d+)`)
@@ -132,35 +186,35 @@ func (c Contract) getVariableByVariableType(vt string) Variable {
 				case "bytes":
 					return &SolidityBytes{
 						Length: uint(length * 8),
-					}
+					}, nil
 				case "uint":
 					return &SolidityUint{
 						Length: uint(length),
-					}
+					}, nil
 				case "int":
 					return &SolidityInt{
 						Length: uint(length),
-					}
+					}, nil
 				}
 			} else {
 				// bool,address,struct
 				if vtForm.Label == "address" {
-					return &SolidityAddress{}
+					return &SolidityAddress{}, nil
 				}
 
 				if vtForm.Label == "bool" {
-					return &SolidityBool{}
+					return &SolidityBool{}, nil
 				}
 				// enum
 				if strings.HasPrefix(vtForm.Label, "enum") {
 					bytesLen, _ := strconv.ParseUint(vtForm.NumberOfBytes, 10, 64)
 					return &SolidityUint{
 						Length: uint(bytesLen) * 8,
-					}
+					}, nil
 				}
 				// contract
 				if strings.HasPrefix(vtForm.Label, "contract") {
-					return &SolidityAddress{}
+					return &SolidityAddress{}, nil
 				}
 
 				if strings.HasPrefix(vtForm.Label, "struct") {
@@ -171,7 +225,10 @@ func (c Contract) getVariableByVariableType(vt string) Variable {
 						sb.SetString(m.Slot, 10)
 						slotIndex := common.BigToHash(sb)
 
-						mv := c.getVariableByVariableType(m.Type)
+						mv, err := c.getVariableByVariableType(m.Type)
+						if err != nil {
+							return nil, err
+						}
 
 						reflect.ValueOf(mv).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(slotIndex))
 						if mv.Len() < 256 && offset != 0 {
@@ -182,25 +239,37 @@ func (c Contract) getVariableByVariableType(vt string) Variable {
 
 					return &SolidityStruct{
 						FiledValueMap: filedValueMap,
-					}
+					}, nil
 
 				}
 
 			}
 
 		case "mapping":
-			return &SolidityMapping{
-				KeyTyp:   c.getVariableByVariableType(vtForm.Key).Typ(),
-				ValueTyp: c.getVariableByVariableType(vtForm.Value),
+			keyVar, err := c.getVariableByVariableType(vtForm.Key)
+			if err != nil {
+				return nil, err
 			}
+			valueVar, err := c.getVariableByVariableType(vtForm.Value)
+			if err != nil {
+				return nil, err
+			}
+			return &SolidityMapping{
+				KeyTyp:   keyVar.Typ(),
+				ValueTyp: valueVar,
+			}, nil
 
 		case "dynamic_array":
-			return &SoliditySlice{
-				UnitTyp: c.getVariableByVariableType(vtForm.Base),
+			unitTyp, err := c.getVariableByVariableType(vtForm.Base)
+			if err != nil {
+				return nil, err
 			}
+			return &SoliditySlice{
+				UnitTyp: unitTyp,
+			}, nil
 
 		}
 
 	}
-	return nil
+	return nil, fmt.Errorf("unknown variable type: %s", vt)
 }

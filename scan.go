@@ -2,6 +2,7 @@ package storagescan
 
 import (
 	"context"
+	"fmt"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
@@ -10,28 +11,30 @@ import (
 
 type SolidityTyp uint8
 
-type GetValueStorageAtFunc func(s common.Hash) []byte
+type GetValueStorageAtFunc func(s common.Hash) ([]byte, error)
 
 // GenGetStorageValueFunc this is a wrapper for the storage at function
+// Deprecated: Use Contract.GetStorageAt instead to reuse connections
 func GenGetStorageValueFunc(ctx context.Context, rpcNode string, contractAddr common.Address) GetValueStorageAtFunc {
-	return func(s common.Hash) []byte {
-		cli, err := ethclient.DialContext(ctx, rpcNode)
-		if err != nil {
-			return nil
+	cli, err := ethclient.DialContext(ctx, rpcNode)
+	if err != nil {
+		return func(s common.Hash) ([]byte, error) {
+			return nil, fmt.Errorf("dial failed: %w", err)
 		}
-		var value []byte
-		value, err = cli.StorageAt(ctx, contractAddr, s, nil)
+	}
+	return func(s common.Hash) ([]byte, error) {
+		value, err := cli.StorageAt(ctx, contractAddr, s, nil)
 		if err != nil {
-			return nil
+			return nil, fmt.Errorf("storage at failed: %w", err)
 		}
-		return value
+		return value, nil
 	}
 }
 
 type Variable interface {
 	Typ() SolidityTyp
 
-	Value(f GetValueStorageAtFunc) interface{}
+	Value(f GetValueStorageAtFunc) (interface{}, error)
 
 	Len() uint
 
@@ -91,8 +94,11 @@ func (s SolidityInt) Typ() SolidityTyp {
 	return IntTy
 }
 
-func (s SolidityInt) Value(f GetValueStorageAtFunc) interface{} {
-	v := f(s.SlotIndex)
+func (s SolidityInt) Value(f GetValueStorageAtFunc) (interface{}, error) {
+	v, err := f(s.SlotIndex)
+	if err != nil {
+		return nil, err
+	}
 
 	vb := common.BytesToHash(v).Big()
 	vb.Rsh(vb, s.Offset)
@@ -108,7 +114,7 @@ func (s SolidityInt) Value(f GetValueStorageAtFunc) interface{} {
 	signBit := new(big.Int)
 	signBit.Rsh(vb, s.Length-1)
 	if signBit.Uint64() == 0 {
-		return vb.Uint64()
+		return vb.Uint64(), nil
 
 	} else {
 		// flip the bits
@@ -118,7 +124,7 @@ func (s SolidityInt) Value(f GetValueStorageAtFunc) interface{} {
 			r = append(r, ^b)
 		}
 		// convert back to big int
-		return -new(big.Int).SetBytes(r).Int64()
+		return -new(big.Int).SetBytes(r).Int64(), nil
 	}
 
 }
@@ -143,8 +149,11 @@ func (s SolidityUint) Typ() SolidityTyp {
 	return UintTy
 }
 
-func (s SolidityUint) Value(f GetValueStorageAtFunc) interface{} {
-	v := f(s.SlotIndex)
+func (s SolidityUint) Value(f GetValueStorageAtFunc) (interface{}, error) {
+	v, err := f(s.SlotIndex)
+	if err != nil {
+		return nil, err
+	}
 	vb := common.BytesToHash(v).Big()
 	vb.Rsh(vb, s.Offset)
 
@@ -155,9 +164,9 @@ func (s SolidityUint) Value(f GetValueStorageAtFunc) interface{} {
 
 	// if vb > uint64 max, return string, else return uint64
 	if vb.Cmp(big.NewInt(0).SetUint64(1<<64-1)) > 0 {
-		return vb.String()
+		return vb.String(), nil
 	} else {
-		return vb.Uint64()
+		return vb.Uint64(), nil
 	}
 
 }
@@ -180,8 +189,11 @@ func (s SolidityAddress) Typ() SolidityTyp {
 	return AddressTy
 }
 
-func (s SolidityAddress) Value(f GetValueStorageAtFunc) interface{} {
-	v := f(s.SlotIndex)
+func (s SolidityAddress) Value(f GetValueStorageAtFunc) (interface{}, error) {
+	v, err := f(s.SlotIndex)
+	if err != nil {
+		return nil, err
+	}
 	vb := common.BytesToHash(v).Big()
 	vb.Rsh(vb, s.Offset)
 
@@ -190,7 +202,7 @@ func (s SolidityAddress) Value(f GetValueStorageAtFunc) interface{} {
 
 	vb.And(vb, lengthOffset)
 
-	return common.BytesToAddress(vb.Bytes())
+	return common.BytesToAddress(vb.Bytes()), nil
 }
 
 func (s SolidityAddress) Len() uint {
@@ -212,8 +224,11 @@ func (s SolidityBool) Typ() SolidityTyp {
 
 }
 
-func (s SolidityBool) Value(f GetValueStorageAtFunc) interface{} {
-	v := f(s.SlotIndex)
+func (s SolidityBool) Value(f GetValueStorageAtFunc) (interface{}, error) {
+	v, err := f(s.SlotIndex)
+	if err != nil {
+		return nil, err
+	}
 	vb := common.BytesToHash(v).Big()
 	vb.Rsh(vb, s.Offset)
 
@@ -221,7 +236,7 @@ func (s SolidityBool) Value(f GetValueStorageAtFunc) interface{} {
 	lengthOffset.SetBit(lengthOffset, 8, 1).Sub(lengthOffset, big.NewInt(1))
 
 	vb.And(vb, lengthOffset)
-	return vb.Uint64() == 1
+	return vb.Uint64() == 1, nil
 
 }
 
@@ -245,8 +260,11 @@ func (s SolidityString) Typ() SolidityTyp {
 // the length of the string exceeds 31 bytes (0x1f), and the entire slot stores the length of the string*2+1
 // the length of the string does not exceed 31 bytes, the rightmost bit of the entire slot stores the character length*2, and the leftmost stores the string content
 // if the last digit is odd then it is a long string, otherwise it is a short  string
-func (s SolidityString) Value(f GetValueStorageAtFunc) interface{} {
-	data := f(s.SlotIndex)
+func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
+	data, err := f(s.SlotIndex)
+	if err != nil {
+		return nil, err
+	}
 	v := common.BytesToHash(data).Big()
 
 	// get the last digit of v
@@ -270,19 +288,29 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) interface{} {
 
 		firstSlotIndex := crypto.Keccak256Hash(s.SlotIndex.Bytes())
 
-		value := f(firstSlotIndex)
+		value, err := f(firstSlotIndex)
+		if err != nil {
+			return nil, err
+		}
 
 		for i := int64(1); i < slotNum.Int64()-1; i++ {
 			nextSlot := new(big.Int)
 			nextSlot.Add(firstSlotIndex.Big(), big.NewInt(i))
-			nextValue := f(common.BigToHash(nextSlot))
+			var nextValue []byte
+			nextValue, err = f(common.BigToHash(nextSlot))
+			if err != nil {
+				return nil, err
+			}
 			value = append(value, nextValue...)
 		}
 
 		lastSlotIndex := new(big.Int)
 		lastSlotIndex.Add(firstSlotIndex.Big(), big.NewInt(slotNum.Int64()-1))
 
-		lastSlotValue := f(common.BigToHash(lastSlotIndex))
+		lastSlotValue, err := f(common.BigToHash(lastSlotIndex))
+		if err != nil {
+			return nil, err
+		}
 
 		if remainB.Uint64() == 0 {
 			value = append(value, lastSlotValue...)
@@ -293,7 +321,7 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) interface{} {
 			value = append(value, lastValueBig.Bytes()...)
 		}
 
-		return string(value)
+		return string(value), nil
 	} else {
 
 		length := new(big.Int)
@@ -302,7 +330,7 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) interface{} {
 
 		v.Rsh(v, 256-uint(length.Uint64()))
 
-		return string(v.Bytes())
+		return string(v.Bytes()), nil
 	}
 
 }
@@ -327,8 +355,11 @@ func (s SolidityBytes) Typ() SolidityTyp {
 	return BytesTy
 }
 
-func (s SolidityBytes) Value(f GetValueStorageAtFunc) interface{} {
-	v := f(s.SlotIndex)
+func (s SolidityBytes) Value(f GetValueStorageAtFunc) (interface{}, error) {
+	v, err := f(s.SlotIndex)
+	if err != nil {
+		return nil, err
+	}
 	vb := common.BytesToHash(v).Big()
 	vb.Rsh(vb, s.Offset)
 
@@ -337,7 +368,7 @@ func (s SolidityBytes) Value(f GetValueStorageAtFunc) interface{} {
 
 	vb.And(vb, lengthOffset)
 
-	return string(common.TrimRightZeroes(vb.Bytes()))
+	return string(common.TrimRightZeroes(vb.Bytes())), nil
 
 }
 
@@ -361,8 +392,12 @@ func (s SoliditySlice) Typ() SolidityTyp {
 	return SliceTy
 }
 
-func (s SoliditySlice) Value(f GetValueStorageAtFunc) interface{} {
-	length := common.BytesToHash(f(s.SlotIndex)).Big().Uint64()
+func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
+	lengthBytes, err := f(s.SlotIndex)
+	if err != nil {
+		return nil, err
+	}
+	length := common.BytesToHash(lengthBytes).Big().Uint64()
 	valueSlotIndex := crypto.Keccak256Hash(s.SlotIndex.Bytes())
 
 	switch s.UnitTyp.Typ() {
@@ -373,7 +408,7 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) interface{} {
 			length:        length,
 			uintBitLength: si.Length,
 			f:             f,
-		}
+		}, nil
 	case UintTy:
 		su := s.UnitTyp.(*SolidityUint)
 		return UintSliceValue{
@@ -381,7 +416,7 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) interface{} {
 			length:        length,
 			uintBitLength: su.Length,
 			f:             f,
-		}
+		}, nil
 	case BytesTy:
 		sb := s.UnitTyp.(*SolidityBytes)
 		return BytesSliceValue{
@@ -389,7 +424,7 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) interface{} {
 			length:        length,
 			uintBitLength: sb.Length,
 			f:             f,
-		}
+		}, nil
 	case StructTy:
 		ss := s.UnitTyp.(*SolidityStruct)
 		return StructSliceValue{
@@ -397,26 +432,26 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) interface{} {
 			length:        length,
 			filedValueMap: ss.FiledValueMap,
 			f:             f,
-		}
+		}, nil
 
 	case BoolTy:
 		return BoolSliceValue{
 			slotIndex: valueSlotIndex,
 			length:    length,
 			f:         f,
-		}
+		}, nil
 	case StringTy:
 		return StringSliceValue{
 			slotIndex: valueSlotIndex,
 			length:    length,
 			f:         f,
-		}
+		}, nil
 	case AddressTy:
 		return AddressSliceValue{
 			slotIndex: valueSlotIndex,
 			length:    length,
 			f:         f,
-		}
+		}, nil
 	case SliceTy:
 		{
 			ss := s.UnitTyp.(*SoliditySlice)
@@ -425,7 +460,7 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) interface{} {
 		}
 
 	}
-	return nil
+	return nil, nil
 
 }
 
@@ -449,7 +484,7 @@ func (s SolidityArray) Typ() SolidityTyp {
 	return ArrayTy
 }
 
-func (s SolidityArray) Value(f GetValueStorageAtFunc) interface{} {
+func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	switch s.UnitTyp.Typ() {
 	case IntTy:
 		si := s.UnitTyp.(*SolidityInt)
@@ -458,7 +493,7 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) interface{} {
 			length:        s.UnitLength,
 			uintBitLength: si.Length,
 			f:             f,
-		}
+		}, nil
 	case UintTy:
 		su := s.UnitTyp.(*SolidityUint)
 		return UintSliceValue{
@@ -466,7 +501,7 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) interface{} {
 			length:        s.UnitLength,
 			uintBitLength: su.Length,
 			f:             f,
-		}
+		}, nil
 	case BytesTy:
 		sb := s.UnitTyp.(*SolidityBytes)
 		return BytesSliceValue{
@@ -474,7 +509,7 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) interface{} {
 			length:        s.UnitLength,
 			uintBitLength: sb.Length,
 			f:             f,
-		}
+		}, nil
 	case StructTy:
 		ss := s.UnitTyp.(*SolidityStruct)
 		return StructSliceValue{
@@ -482,30 +517,30 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) interface{} {
 			length:        s.UnitLength,
 			filedValueMap: ss.FiledValueMap,
 			f:             f,
-		}
+		}, nil
 
 	case BoolTy:
 		return BoolSliceValue{
 			length:    s.UnitLength,
 			slotIndex: s.SlotIndex,
 			f:         f,
-		}
+		}, nil
 	case StringTy:
 		return StringSliceValue{
 			length:    s.UnitLength,
 			slotIndex: s.SlotIndex,
 			f:         f,
-		}
+		}, nil
 	case AddressTy:
 		return AddressSliceValue{
 			length:    s.UnitLength,
 			slotIndex: s.SlotIndex,
 			f:         f,
-		}
+		}, nil
 
 	}
 
-	return nil
+	return nil, nil
 
 }
 
@@ -527,12 +562,12 @@ func (s SolidityStruct) Typ() SolidityTyp {
 	return StructTy
 }
 
-func (s SolidityStruct) Value(f GetValueStorageAtFunc) interface{} {
+func (s SolidityStruct) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	return StructValue{
 		baseSlotIndex: s.SlotIndex,
 		filedValueMap: s.FiledValueMap,
 		f:             f,
-	}
+	}, nil
 
 }
 
@@ -560,14 +595,14 @@ func (s SolidityMapping) Typ() SolidityTyp {
 	return MappingTy
 }
 
-func (s SolidityMapping) Value(f GetValueStorageAtFunc) interface{} {
+func (s SolidityMapping) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	m := MappingValue{
 		baseSlotIndex: s.SlotIndex,
 		keyTyp:        s.KeyTyp,
 		valueTyp:      s.ValueTyp,
 		f:             f,
 	}
-	return m
+	return m, nil
 
 }
 

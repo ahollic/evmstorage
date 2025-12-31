@@ -7,7 +7,7 @@ import (
 )
 
 type SliceArrayValueI interface {
-	Index(i uint64) interface{}
+	Index(i uint64) (interface{}, error)
 	String() string
 }
 
@@ -21,7 +21,10 @@ type UintSliceValue struct {
 	f GetValueStorageAtFunc
 }
 
-func (s UintSliceValue) Index(i uint64) interface{} {
+func (s UintSliceValue) Index(i uint64) (interface{}, error) {
+	if i >= s.length {
+		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+	}
 
 	beginBit := i * uint64(s.uintBitLength)
 
@@ -42,7 +45,8 @@ func (s UintSliceValue) Index(i uint64) interface{} {
 func (s UintSliceValue) String() string {
 	values := make([]interface{}, 0)
 	for i := uint64(0); i < s.length; i++ {
-		values = append(values, s.Index(i))
+		v, _ := s.Index(i)
+		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
 
@@ -58,7 +62,10 @@ type IntSliceValue struct {
 	f GetValueStorageAtFunc
 }
 
-func (s IntSliceValue) Index(i uint64) interface{} {
+func (s IntSliceValue) Index(i uint64) (interface{}, error) {
+	if i >= s.length {
+		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+	}
 
 	beginBit := i * uint64(s.uintBitLength)
 
@@ -79,7 +86,8 @@ func (s IntSliceValue) Index(i uint64) interface{} {
 func (s IntSliceValue) String() string {
 	values := make([]interface{}, 0)
 	for i := uint64(0); i < s.length; i++ {
-		values = append(values, s.Index(i))
+		v, _ := s.Index(i)
+		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
 
@@ -91,7 +99,11 @@ type StringSliceValue struct {
 	f         GetValueStorageAtFunc
 }
 
-func (s StringSliceValue) Index(i uint64) interface{} {
+func (s StringSliceValue) Index(i uint64) (interface{}, error) {
+	if i >= s.length {
+		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+	}
+
 	slotIndex := new(big.Int)
 	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(i)))
 	ss := SolidityString{
@@ -103,7 +115,8 @@ func (s StringSliceValue) Index(i uint64) interface{} {
 func (s StringSliceValue) String() string {
 	values := make([]interface{}, 0)
 	for i := uint64(0); i < s.length; i++ {
-		values = append(values, s.Index(i))
+		v, _ := s.Index(i)
+		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
 
@@ -115,7 +128,10 @@ type BoolSliceValue struct {
 	f         GetValueStorageAtFunc
 }
 
-func (b BoolSliceValue) Index(i uint64) interface{} {
+func (b BoolSliceValue) Index(i uint64) (interface{}, error) {
+	if i >= b.length {
+		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, b.length)
+	}
 
 	beginBit := i * uint64(8)
 
@@ -136,7 +152,8 @@ func (b BoolSliceValue) Index(i uint64) interface{} {
 func (b BoolSliceValue) String() string {
 	values := make([]interface{}, 0)
 	for i := uint64(0); i < b.length; i++ {
-		values = append(values, b.Index(i))
+		v, _ := b.Index(i)
+		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
 
@@ -148,7 +165,10 @@ type AddressSliceValue struct {
 	f         GetValueStorageAtFunc
 }
 
-func (a AddressSliceValue) Index(i uint64) interface{} {
+func (a AddressSliceValue) Index(i uint64) (interface{}, error) {
+	if i >= a.length {
+		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, a.length)
+	}
 
 	slotIndex := new(big.Int)
 	slotIndex.Add(a.slotIndex.Big(), big.NewInt(int64(i)))
@@ -161,7 +181,8 @@ func (a AddressSliceValue) Index(i uint64) interface{} {
 func (a AddressSliceValue) String() string {
 	values := make([]interface{}, 0)
 	for i := uint64(0); i < a.length; i++ {
-		values = append(values, a.Index(i))
+		v, _ := a.Index(i)
+		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
 
@@ -177,7 +198,10 @@ type BytesSliceValue struct {
 	f GetValueStorageAtFunc
 }
 
-func (b BytesSliceValue) Index(i uint64) interface{} {
+func (b BytesSliceValue) Index(i uint64) (interface{}, error) {
+	if i >= b.length {
+		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, b.length)
+	}
 
 	beginBit := i * uint64(b.uintBitLength)
 
@@ -197,7 +221,8 @@ func (b BytesSliceValue) Index(i uint64) interface{} {
 func (b BytesSliceValue) String() string {
 	values := make([]interface{}, 0)
 	for i := uint64(0); i < b.length; i++ {
-		values = append(values, b.Index(i))
+		v, _ := b.Index(i)
+		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
 
@@ -211,7 +236,7 @@ type StructSliceValue struct {
 	structSlotCount uint64
 }
 
-func (s StructSliceValue) maxSlotCount() uint64 {
+func (s *StructSliceValue) maxSlotCount() uint64 {
 	if s.structSlotCount > 0 {
 		return s.structSlotCount
 	}
@@ -221,13 +246,19 @@ func (s StructSliceValue) maxSlotCount() uint64 {
 			max = fieldValue.Slot().Big().Uint64()
 		}
 	}
-	s.structSlotCount = max
-	return max
+	s.structSlotCount = max + 1
+	return s.structSlotCount
 }
 
-func (s StructSliceValue) Index(i uint64) interface{} {
+func (s StructSliceValue) Index(i uint64) (interface{}, error) {
+	if i >= s.length {
+		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+	}
+
+	// Create a pointer receiver to call maxSlotCount
+	ssv := &s
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(i)*int64(s.maxSlotCount()+1)))
+	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(i)*int64(ssv.maxSlotCount())))
 	ss := SolidityStruct{
 		SlotIndex:     common.BigToHash(slotIndex),
 		FiledValueMap: s.filedValueMap,
@@ -238,7 +269,8 @@ func (s StructSliceValue) Index(i uint64) interface{} {
 func (s StructSliceValue) String() string {
 	values := make([]interface{}, 0)
 	for i := uint64(0); i < s.length; i++ {
-		values = append(values, s.Index(i))
+		v, _ := s.Index(i)
+		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
 

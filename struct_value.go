@@ -9,7 +9,7 @@ import (
 )
 
 type StructValueI interface {
-	Field(f string) interface{}
+	Field(f string) (interface{}, error)
 	String() string
 }
 
@@ -21,10 +21,10 @@ type StructValue struct {
 	f GetValueStorageAtFunc
 }
 
-func (s StructValue) Field(fd string) interface{} {
+func (s StructValue) Field(fd string) (interface{}, error) {
 	filedValue, ok := s.filedValueMap[fd]
 	if !ok {
-		return nil
+		return nil, fmt.Errorf("field %q not found", fd)
 	}
 
 	oldSlot := filedValue.Slot()
@@ -34,16 +34,17 @@ func (s StructValue) Field(fd string) interface{} {
 
 	// convert the slotIndex to common.Hash and assign it to the SlotIndex field of filed Value.V, using reflection
 	reflect.ValueOf(filedValue).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(common.BigToHash(slotIndex)))
-	value := filedValue.Value(s.f)
+	value, err := filedValue.Value(s.f)
 	reflect.ValueOf(filedValue).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(oldSlot))
-	return value
+	return value, err
 
 }
 
 func (s StructValue) String() string {
 	var fSting string
 	for filedName := range s.filedValueMap {
-		fSting += fmt.Sprintf("%v:%v ", filedName, s.Field(filedName))
+		v, _ := s.Field(filedName)
+		fSting += fmt.Sprintf("%v:%v ", filedName, v)
 	}
 	return "struct{" + strings.TrimRight(fSting, " ") + "}"
 }

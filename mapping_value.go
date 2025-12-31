@@ -11,7 +11,7 @@ import (
 )
 
 type MappingValueI interface {
-	Key(k string) interface{}
+	Key(k string) (interface{}, error)
 	String() string
 }
 
@@ -26,22 +26,27 @@ type MappingValue struct {
 }
 
 // slotIndex = abi.encode(key,slot)
-func (m MappingValue) Key(k string) interface{} {
+func (m MappingValue) Key(k string) (interface{}, error) {
 	var keyByte []byte
+	var err error
 	switch m.keyTyp {
 	case UintTy:
-		keyByte = encodeUintString(k)
+		keyByte, err = encodeUintString(k)
 	case IntTy:
-		keyByte = encodeIntString(k)
+		keyByte, err = encodeIntString(k)
 	case BytesTy:
 		keyByte = encodeByteString(k)
 	case StringTy:
 		keyByte = []byte(k)
 	case AddressTy:
-		keyByte = encodeHexString(k)
+		keyByte, err = encodeHexString(k)
 	default:
-		panic("invalid key type")
+		return nil, fmt.Errorf("invalid key type: %s", m.keyTyp)
 
+	}
+
+	if err != nil {
+		return nil, err
 	}
 
 	slotIndex := crypto.Keccak256Hash(keyByte, m.baseSlotIndex.Bytes())
@@ -56,8 +61,12 @@ func (m MappingValue) String() string {
 	return fmt.Sprintf("mapping{key:%s,value:%s}", m.keyTyp, m.valueTyp.Typ())
 }
 
-func encodeHexString(v string) []byte {
-	return common.HexToHash(v).Bytes()
+func encodeHexString(v string) ([]byte, error) {
+	b := common.FromHex(v)
+	if len(b) == 0 {
+		return nil, fmt.Errorf("invalid hex string: %s", v)
+	}
+	return common.RightPadBytes(b, 32), nil
 }
 
 func encodeByteString(v string) []byte {
@@ -69,21 +78,25 @@ func encodeByteString(v string) []byte {
 
 }
 
-func encodeUintString(v string) []byte {
+func encodeUintString(v string) ([]byte, error) {
 	if strings.Contains(v, "0x") {
 		return encodeHexString(v)
 	} else {
 		bn := new(big.Int)
-		bn.SetString(v, 10)
-		return common.BigToHash(bn).Bytes()
+		// SetString returns (*big.Int, bool) - the bool indicates success
+		_, ok := bn.SetString(v, 10)
+		if !ok {
+			return nil, fmt.Errorf("invalid uint string: %s", v)
+		}
+		return common.BigToHash(bn).Bytes(), nil
 	}
 
 }
 
-func encodeIntString(c string) []byte {
+func encodeIntString(c string) ([]byte, error) {
 	intVar, err := strconv.ParseInt(c, 0, 64)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("parse int failed: %w", err)
 	}
 	if intVar < 0 {
 		// invert and add 1
@@ -93,9 +106,9 @@ func encodeIntString(c string) []byte {
 			ub = append(ub, ^tb)
 		}
 		rb := new(big.Int).SetBytes(ub)
-		return rb.Add(rb, big.NewInt(1)).Bytes()
+		return rb.Add(rb, big.NewInt(1)).Bytes(), nil
 	} else {
-		return common.BigToHash(big.NewInt(intVar)).Bytes()
+		return common.BigToHash(big.NewInt(intVar)).Bytes(), nil
 	}
 
 }
