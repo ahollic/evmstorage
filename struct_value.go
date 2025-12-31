@@ -5,6 +5,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"math/big"
 	"strings"
+	"sync"
 )
 
 type StructValueI interface {
@@ -43,4 +44,57 @@ func (s StructValue) String() string {
 		fSting += fmt.Sprintf("%v:%v ", filedName, v)
 	}
 	return "struct{" + strings.TrimRight(fSting, " ") + "}"
+}
+
+// FieldsConcurrent retrieves all struct fields concurrently
+// maxConcurrency limits the number of concurrent goroutines (0 for unlimited)
+func (s StructValue) FieldsConcurrent(maxConcurrency int) (map[string]interface{}, error) {
+	type result struct {
+		name  string
+		value interface{}
+		err   error
+	}
+
+	resultCh := make(chan result, len(s.filedValueMap))
+	sem := make(chan struct{}, maxConcurrency)
+	if maxConcurrency <= 0 {
+		sem = make(chan struct{}, len(s.filedValueMap)) // No limit
+	}
+
+	var wg sync.WaitGroup
+	for fieldName := range s.filedValueMap {
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			sem <- struct{}{}        // Acquire semaphore
+			defer func() { <-sem }() // Release semaphore
+
+			value, err := s.Field(name)
+			resultCh <- result{name: name, value: value, err: err}
+		}(fieldName)
+	}
+
+	go func() {
+		wg.Wait()
+		close(resultCh)
+	}()
+
+	results := make(map[string]interface{})
+	var firstErr error
+	for r := range resultCh {
+		if r.err != nil && firstErr == nil {
+			firstErr = r.err
+		}
+		results[r.name] = r.value
+	}
+
+	if firstErr != nil {
+		return results, firstErr
+	}
+	return results, nil
+}
+
+// FieldsConcurrentWithLimit retrieves all struct fields concurrently with a default concurrency limit of 10
+func (s StructValue) FieldsConcurrentWithLimit() (map[string]interface{}, error) {
+	return s.FieldsConcurrent(10)
 }
