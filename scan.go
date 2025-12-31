@@ -1,3 +1,20 @@
+// Package storagescan provides utilities for reading and decoding Ethereum smart contract storage.
+//
+// It supports parsing Solidity storage layouts and reading values directly from the blockchain
+// without calling contract methods. This is useful for inspecting contract state, debugging,
+// and building blockchain analysis tools.
+//
+// Supported Types:
+//   - Signed/Unsigned integers (int, uint)
+//   - Boolean (bool)
+//   - Address (address)
+//   - String (string)
+//   - Bytes (bytes)
+//   - Arrays (fixed-size and dynamic)
+//   - Mappings (mapping)
+//   - Structs (struct)
+//   - Fixed-point numbers (fixed)
+//   - Function pointers (function)
 package storagescan
 
 import (
@@ -9,8 +26,11 @@ import (
 	"math/big"
 )
 
+// SolidityTyp represents the type of a Solidity variable.
 type SolidityTyp uint8
 
+// GetValueStorageAtFunc is a function that retrieves the value at a given storage slot.
+// It returns the 32-byte value stored at the slot, or an error if the read fails.
 type GetValueStorageAtFunc func(s common.Hash) ([]byte, error)
 
 // GenGetStorageValueFunc this is a wrapper for the storage at function
@@ -31,16 +51,24 @@ func GenGetStorageValueFunc(ctx context.Context, rpcNode string, contractAddr co
 	}
 }
 
+// Variable represents a Solidity variable stored in contract storage.
+// It provides methods to get the type, value, length, slot, and create copies with different slots.
 type Variable interface {
+	// Typ returns the Solidity type of this variable.
 	Typ() SolidityTyp
 
+	// Value retrieves and decodes the value of this variable from storage.
+	// The returned value is the decoded Go representation of the Solidity value.
 	Value(f GetValueStorageAtFunc) (interface{}, error)
 
+	// Len returns the bit length of this variable.
 	Len() uint
 
+	// Slot returns the storage slot index where this variable is stored.
 	Slot() common.Hash
 
-	// WithSlot returns a copy of this variable with a different slot index
+	// WithSlot returns a copy of this variable with a different slot index.
+	// This is used to avoid modifying shared state when accessing nested structures.
 	WithSlot(slot common.Hash) Variable
 }
 
@@ -56,6 +84,9 @@ const (
 	AddressTy
 	BytesTy
 	StructTy
+	FixedTy   = iota // Fixed-point numbers
+	FunctionTy       // Function pointers
+	TupleTy          // Tuple/multi-value
 )
 
 func (t SolidityTyp) String() string {
@@ -80,17 +111,25 @@ func (t SolidityTyp) String() string {
 		return "bytes"
 	case StructTy:
 		return "struct"
+	case FixedTy:
+		return "fixed"
+	case FunctionTy:
+		return "function"
+	case TupleTy:
+		return "tuple"
 	default:
 		return "unknown"
 	}
 }
 
+// SolidityInt represents a signed integer type in Solidity (int8, int16, ..., int256).
+// Solidity uses two's complement for negative numbers.
 type SolidityInt struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where this integer is stored
 
-	Length uint
+	Length uint // Bit length of the integer (8, 16, ..., 256)
 
-	Offset uint
+	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
 func (s SolidityInt) Typ() SolidityTyp {
@@ -148,12 +187,13 @@ func (s *SolidityInt) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+// SolidityUint represents an unsigned integer type in Solidity (uint8, uint16, ..., uint256).
 type SolidityUint struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where this integer is stored
 
-	Length uint
+	Length uint // Bit length of the integer (8, 16, ..., 256)
 
-	Offset uint
+	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
 func (s SolidityUint) Typ() SolidityTyp {
@@ -198,10 +238,11 @@ func (s *SolidityUint) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+// SolidityAddress represents an Ethereum address type (20 bytes).
 type SolidityAddress struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where this address is stored
 
-	Offset uint
+	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
 func (s SolidityAddress) Typ() SolidityTyp {
@@ -217,7 +258,7 @@ func (s SolidityAddress) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	vb.Rsh(vb, s.Offset)
 
 	lengthOffset := new(big.Int)
-	lengthOffset.SetBit(lengthOffset, 160, 1).Sub(lengthOffset, big.NewInt(1))
+	lengthOffset.SetBit(lengthOffset, AddressBits, 1).Sub(lengthOffset, big.NewInt(1))
 
 	vb.And(vb, lengthOffset)
 
@@ -225,7 +266,7 @@ func (s SolidityAddress) Value(f GetValueStorageAtFunc) (interface{}, error) {
 }
 
 func (s SolidityAddress) Len() uint {
-	return 160
+	return AddressBits
 }
 
 func (s SolidityAddress) Slot() common.Hash {
@@ -239,10 +280,11 @@ func (s *SolidityAddress) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+// SolidityBool represents a boolean type in Solidity.
 type SolidityBool struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where this boolean is stored
 
-	Offset uint
+	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
 func (s SolidityBool) Typ() SolidityTyp {
@@ -259,7 +301,7 @@ func (s SolidityBool) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	vb.Rsh(vb, s.Offset)
 
 	lengthOffset := new(big.Int)
-	lengthOffset.SetBit(lengthOffset, 8, 1).Sub(lengthOffset, big.NewInt(1))
+	lengthOffset.SetBit(lengthOffset, BoolBits, 1).Sub(lengthOffset, big.NewInt(1))
 
 	vb.And(vb, lengthOffset)
 	return vb.Uint64() == 1, nil
@@ -267,7 +309,7 @@ func (s SolidityBool) Value(f GetValueStorageAtFunc) (interface{}, error) {
 }
 
 func (s SolidityBool) Len() uint {
-	return 8
+	return BoolBits
 }
 
 func (s SolidityBool) Slot() common.Hash {
@@ -281,8 +323,11 @@ func (s *SolidityBool) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+// SolidityString represents a dynamically-sized string type in Solidity.
+// Short strings (≤31 bytes) are stored inline in the slot.
+// Long strings (>31 bytes) are stored in separate slots with the slot calculated via keccak256.
 type SolidityString struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where the string data or length is stored
 }
 
 func (s SolidityString) Typ() SolidityTyp {
@@ -307,16 +352,16 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	if lastDigit == 1 {
 		// get the current string length bit
 		length := new(big.Int)
-		length.Sub(v, big.NewInt(1)).Div(length, big.NewInt(2)).Mul(length, big.NewInt(8))
+		length.Sub(v, big.NewInt(LongStringFlag)).Div(length, big.NewInt(StringLengthMultiplier)).Mul(length, big.NewInt(BitsPerByte))
 
 		remainB := new(big.Int)
-		remainB.Mod(length, big.NewInt(256))
+		remainB.Mod(length, big.NewInt(SlotSizeBits))
 
 		slotNum := new(big.Int)
 		if remainB.Uint64() == 0 {
-			slotNum.Div(length, big.NewInt(256))
+			slotNum.Div(length, big.NewInt(SlotSizeBits))
 		} else {
-			slotNum.Div(length, big.NewInt(256)).Add(slotNum, big.NewInt(1))
+			slotNum.Div(length, big.NewInt(SlotSizeBits)).Add(slotNum, big.NewInt(1))
 		}
 
 		firstSlotIndex := crypto.Keccak256Hash(s.SlotIndex.Bytes())
@@ -350,7 +395,7 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
 		} else {
 			// move right to get the final value
 			lastValueBig := common.BytesToHash(lastSlotValue).Big()
-			lastValueBig.Rsh(lastValueBig, 256-uint(remainB.Uint64()))
+			lastValueBig.Rsh(lastValueBig, SlotSizeBits-uint(remainB.Uint64()))
 			value = append(value, lastValueBig.Bytes()...)
 		}
 
@@ -359,9 +404,9 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 		length := new(big.Int)
 		length.And(v, big.NewInt(0xff))
-		length.Div(length, big.NewInt(2)).Mul(length, big.NewInt(8))
+		length.Div(length, big.NewInt(StringLengthMultiplier)).Mul(length, big.NewInt(BitsPerByte))
 
-		v.Rsh(v, 256-uint(length.Uint64()))
+		v.Rsh(v, SlotSizeBits-uint(length.Uint64()))
 
 		return string(v.Bytes()), nil
 	}
@@ -369,7 +414,7 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
 }
 
 func (s SolidityString) Len() uint {
-	return 256
+	return SlotSizeBits
 }
 
 func (s SolidityString) Slot() common.Hash {
@@ -382,12 +427,13 @@ func (s *SolidityString) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+// SolidityBytes represents a fixed-size bytes type in Solidity (bytes1, bytes2, ..., bytes32).
 type SolidityBytes struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where this bytes value is stored
 
-	Length uint
+	Length uint // Byte length of the bytes value (1 to 32)
 
-	Offset uint
+	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
 func (s SolidityBytes) Typ() SolidityTyp {
@@ -427,12 +473,12 @@ func (s *SolidityBytes) WithSlot(slot common.Hash) Variable {
 	}
 }
 
-// bytes = byte[] = uint8[]
-
+// SoliditySlice represents a dynamically-sized array type in Solidity (e.g., uint[], string[]).
+// The length is stored in the slot, and elements are stored starting at keccak256(slot).
 type SoliditySlice struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where the array length is stored
 
-	UnitTyp Variable `json:"unit_typ"`
+	UnitTyp Variable `json:"unit_typ"` // Type of the array elements
 }
 
 func (s SoliditySlice) Typ() SolidityTyp {
@@ -477,7 +523,7 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
 		return StructSliceValue{
 			slotIndex:     valueSlotIndex,
 			length:        length,
-			filedValueMap: ss.FiledValueMap,
+			fieldValueMap: ss.FieldValueMap,
 			f:             f,
 		}, nil
 
@@ -512,7 +558,11 @@ func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
 }
 
 func (s SoliditySlice) Len() uint {
-	return 256
+	return SlotSizeBits
+}
+
+func (s SolidityMapping) Len() uint {
+	return SlotSizeBits
 }
 
 func (s SoliditySlice) Slot() common.Hash {
@@ -526,12 +576,14 @@ func (s *SoliditySlice) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+// SolidityArray represents a fixed-size array type in Solidity (e.g., uint[10], address[5]).
+// The elements are stored consecutively starting from the slot.
 type SolidityArray struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot where the first element is stored
 
-	UnitLength uint64 `json:"unit_length"`
+	UnitLength uint64 `json:"unit_length"` // Number of elements in the array
 
-	UnitTyp Variable `json:"unit_typ"`
+	UnitTyp Variable `json:"unit_typ"` // Type of the array elements
 }
 
 func (s SolidityArray) Typ() SolidityTyp {
@@ -569,7 +621,7 @@ func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
 		return StructSliceValue{
 			slotIndex:     s.SlotIndex,
 			length:        s.UnitLength,
-			filedValueMap: ss.FiledValueMap,
+			fieldValueMap: ss.FieldValueMap,
 			f:             f,
 		}, nil
 
@@ -614,10 +666,14 @@ func (s *SolidityArray) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+// SolidityStruct represents a struct type in Solidity.
+// Fields are stored consecutively in storage, potentially packed into fewer slots.
 type SolidityStruct struct {
-	SlotIndex common.Hash
-	// field name and value mapping
-	FiledValueMap map[string]Variable
+	SlotIndex common.Hash // Storage slot where the first field is stored
+
+	// FieldValueMap maps field names to their Variable representations.
+	// The Slot() of each field is the offset from the struct's base slot.
+	FieldValueMap map[string]Variable
 }
 
 func (s SolidityStruct) Typ() SolidityTyp {
@@ -627,7 +683,7 @@ func (s SolidityStruct) Typ() SolidityTyp {
 func (s SolidityStruct) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	return StructValue{
 		baseSlotIndex: s.SlotIndex,
-		filedValueMap: s.FiledValueMap,
+		fieldValueMap: s.FieldValueMap,
 		f:             f,
 	}, nil
 
@@ -635,7 +691,7 @@ func (s SolidityStruct) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 func (s SolidityStruct) Len() uint {
 	var length uint
-	for _, v := range s.FiledValueMap {
+	for _, v := range s.FieldValueMap {
 		length += v.Len()
 	}
 	return length
@@ -648,16 +704,18 @@ func (s SolidityStruct) Slot() common.Hash {
 func (s *SolidityStruct) WithSlot(slot common.Hash) Variable {
 	return &SolidityStruct{
 		SlotIndex:     slot,
-		FiledValueMap: s.FiledValueMap,
+		FieldValueMap: s.FieldValueMap,
 	}
 }
 
+// SolidityMapping represents a mapping type in Solidity (e.g., mapping(address => uint)).
+// Values are stored at keccak256(encode(key) . slot) where . is concatenation.
 type SolidityMapping struct {
-	SlotIndex common.Hash
+	SlotIndex common.Hash // Storage slot of the mapping
 
-	KeyTyp SolidityTyp
+	KeyTyp SolidityTyp // Type of the mapping key
 
-	ValueTyp Variable `json:"value_typ"`
+	ValueTyp Variable `json:"value_typ"` // Type of the mapping value
 }
 
 func (s SolidityMapping) Typ() SolidityTyp {
@@ -673,10 +731,6 @@ func (s SolidityMapping) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	}
 	return m, nil
 
-}
-
-func (s SolidityMapping) Len() uint {
-	return 256
 }
 
 func (s SolidityMapping) Slot() common.Hash {

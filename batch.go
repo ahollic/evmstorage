@@ -39,7 +39,7 @@ func (c *Contract) BatchGetStorageAt(ctx context.Context, slots []common.Hash) (
 			for _, slot := range batchSlots {
 				value, err := c.client.StorageAt(ctx, c.Address, slot, nil)
 				if err != nil {
-					errChan <- fmt.Errorf("failed to get slot %s: %w", slot.Hex(), err)
+					errChan <- fmt.Errorf(ErrSlotReadFailed, slot.Hex(), "batch", err)
 					return
 				}
 				mu.Lock()
@@ -79,7 +79,7 @@ func (c *Contract) BatchGetStorageAtRPC(ctx context.Context, slots []common.Hash
 			defer wg.Done()
 			value, err := c.client.StorageAt(ctx, c.Address, s, nil)
 			if err != nil {
-				errChan <- fmt.Errorf("failed to get slot %s: %w", s.Hex(), err)
+				errChan <- fmt.Errorf(ErrSlotReadFailed, s.Hex(), "batch RPC", err)
 				return
 			}
 			mu.Lock()
@@ -103,10 +103,10 @@ func (c *Contract) BatchGetStorageAtRPC(ctx context.Context, slots []common.Hash
 
 // FieldsBatch retrieves all struct fields in a single batch call
 func (s StructValue) FieldsBatch(ctx context.Context, contract *Contract) (map[string]interface{}, error) {
-	slots := make([]common.Hash, 0, len(s.filedValueMap))
+	slots := make([]common.Hash, 0, len(s.fieldValueMap))
 	slotToField := make(map[common.Hash]string)
 
-	for name, field := range s.filedValueMap {
+	for name, field := range s.fieldValueMap {
 		// Calculate the actual slot for this field
 		slotIndex := new(big.Int)
 		slotIndex.Add(s.baseSlotIndex.Big(), field.Slot().Big())
@@ -124,7 +124,7 @@ func (s StructValue) FieldsBatch(ctx context.Context, contract *Contract) (map[s
 	values := make(map[string]interface{})
 	for slot := range results {
 		fieldName := slotToField[slot]
-		fieldVar := s.filedValueMap[fieldName]
+		fieldVar := s.fieldValueMap[fieldName]
 
 		// Create GetValueFunc from the batch data
 		f := func(s common.Hash) ([]byte, error) {
@@ -175,7 +175,7 @@ func (bc *BatchClient) BatchGetStorageAt(ctx context.Context, contractAddr commo
 			defer wg.Done()
 			value, err := bc.client.StorageAt(ctx, contractAddr, s, nil)
 			if err != nil {
-				errChan <- err
+				errChan <- fmt.Errorf(ErrSlotReadFailed, s.Hex(), "batch client", err)
 				return
 			}
 			mu.Lock()

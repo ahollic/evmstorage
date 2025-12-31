@@ -6,32 +6,34 @@ import (
 	"math/big"
 )
 
+// SliceArrayValueI is an interface for accessing array/slice elements by index.
 type SliceArrayValueI interface {
 	Index(i uint64) (interface{}, error)
 	String() string
 }
 
+// UintSliceValue represents a dynamically-sized array of unsigned integers.
 type UintSliceValue struct {
-	slotIndex common.Hash
+	slotIndex common.Hash // Starting storage slot
 
-	uintBitLength uint
+	uintBitLength uint // Bit length of each element (8, 16, ..., 256)
 
-	length uint64
+	length uint64 // Number of elements in the array
 
-	f GetValueStorageAtFunc
+	f GetValueStorageAtFunc // Function to read storage
 }
 
 func (s UintSliceValue) Index(i uint64) (interface{}, error) {
 	if i >= s.length {
-		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
 
 	beginBit := i * uint64(s.uintBitLength)
 
-	offset := beginBit % 256
+	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(beginBit/256)))
+	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	su := SolidityUint{
 		Length:    s.uintBitLength,
@@ -64,15 +66,15 @@ type IntSliceValue struct {
 
 func (s IntSliceValue) Index(i uint64) (interface{}, error) {
 	if i >= s.length {
-		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
 
 	beginBit := i * uint64(s.uintBitLength)
 
-	offset := beginBit % 256
+	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(beginBit/256)))
+	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	si := SolidityInt{
 		Length:    s.uintBitLength,
@@ -101,7 +103,7 @@ type StringSliceValue struct {
 
 func (s StringSliceValue) Index(i uint64) (interface{}, error) {
 	if i >= s.length {
-		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
 
 	slotIndex := new(big.Int)
@@ -130,15 +132,15 @@ type BoolSliceValue struct {
 
 func (b BoolSliceValue) Index(i uint64) (interface{}, error) {
 	if i >= b.length {
-		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, b.length)
+		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, b.length)
 	}
 
-	beginBit := i * uint64(8)
+	beginBit := i * uint64(BoolBits)
 
-	offset := beginBit % 256
+	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(b.slotIndex.Big(), big.NewInt(int64(beginBit/256)))
+	slotIndex.Add(b.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	sb := SolidityBool{
 		SlotIndex: common.BigToHash(slotIndex),
@@ -167,7 +169,7 @@ type AddressSliceValue struct {
 
 func (a AddressSliceValue) Index(i uint64) (interface{}, error) {
 	if i >= a.length {
-		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, a.length)
+		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, a.length)
 	}
 
 	slotIndex := new(big.Int)
@@ -200,15 +202,15 @@ type BytesSliceValue struct {
 
 func (b BytesSliceValue) Index(i uint64) (interface{}, error) {
 	if i >= b.length {
-		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, b.length)
+		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, b.length)
 	}
 
 	beginBit := i * uint64(b.uintBitLength)
 
-	offset := beginBit % 256
+	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(b.slotIndex.Big(), big.NewInt(int64(beginBit/256)))
+	slotIndex.Add(b.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	sb := SolidityBytes{
 		SlotIndex: common.BigToHash(slotIndex),
@@ -230,7 +232,7 @@ func (b BytesSliceValue) String() string {
 
 type StructSliceValue struct {
 	slotIndex       common.Hash
-	filedValueMap   map[string]Variable
+	fieldValueMap   map[string]Variable
 	length          uint64
 	f               GetValueStorageAtFunc
 	structSlotCount uint64
@@ -241,7 +243,7 @@ func (s *StructSliceValue) maxSlotCount() uint64 {
 		return s.structSlotCount
 	}
 	var max uint64
-	for _, fieldValue := range s.filedValueMap {
+	for _, fieldValue := range s.fieldValueMap {
 		if fieldValue.Slot().Big().Uint64() > max {
 			max = fieldValue.Slot().Big().Uint64()
 		}
@@ -252,7 +254,7 @@ func (s *StructSliceValue) maxSlotCount() uint64 {
 
 func (s StructSliceValue) Index(i uint64) (interface{}, error) {
 	if i >= s.length {
-		return nil, fmt.Errorf("index %d out of bounds [0, %d)", i, s.length)
+		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
 
 	// Create a pointer receiver to call maxSlotCount
@@ -261,7 +263,7 @@ func (s StructSliceValue) Index(i uint64) (interface{}, error) {
 	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(i)*int64(ssv.maxSlotCount())))
 	ss := SolidityStruct{
 		SlotIndex:     common.BigToHash(slotIndex),
-		FiledValueMap: s.filedValueMap,
+		FieldValueMap: s.fieldValueMap,
 	}
 	return ss.Value(s.f)
 }

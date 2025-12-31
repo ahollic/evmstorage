@@ -8,40 +8,45 @@ import (
 	"sync"
 )
 
+// StructValueI is an interface for accessing struct field values.
 type StructValueI interface {
 	Field(f string) (interface{}, error)
 	String() string
 }
 
+// StructValue represents a decoded Solidity struct value.
+// Fields can be accessed by name using the Field method.
 type StructValue struct {
-	baseSlotIndex common.Hash
+	baseSlotIndex common.Hash // Base storage slot of the struct
 
-	filedValueMap map[string]Variable
+	fieldValueMap map[string]Variable // Map of field names to their Variable representations
 
-	f GetValueStorageAtFunc
+	f GetValueStorageAtFunc // Function to read storage
 }
 
+// Field retrieves the value of a struct field by name.
+// Returns an error if the field name is not found.
 func (s StructValue) Field(fd string) (interface{}, error) {
-	filedValue, ok := s.filedValueMap[fd]
+	fieldValue, ok := s.fieldValueMap[fd]
 	if !ok {
-		return nil, fmt.Errorf("field %q not found", fd)
+		return nil, fmt.Errorf(ErrFieldNotFound, fd)
 	}
 
 	// Calculate new slot index
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.baseSlotIndex.Big(), filedValue.Slot().Big())
+	slotIndex.Add(s.baseSlotIndex.Big(), fieldValue.Slot().Big())
 
 	// Use WithSlot to create a copy with the new slot index (no reflection needed)
-	newField := filedValue.WithSlot(common.BigToHash(slotIndex))
+	newField := fieldValue.WithSlot(common.BigToHash(slotIndex))
 	return newField.Value(s.f)
 
 }
 
 func (s StructValue) String() string {
 	var fSting string
-	for filedName := range s.filedValueMap {
-		v, _ := s.Field(filedName)
-		fSting += fmt.Sprintf("%v:%v ", filedName, v)
+	for fieldName := range s.fieldValueMap {
+		v, _ := s.Field(fieldName)
+		fSting += fmt.Sprintf("%v:%v ", fieldName, v)
 	}
 	return "struct{" + strings.TrimRight(fSting, " ") + "}"
 }
@@ -55,14 +60,14 @@ func (s StructValue) FieldsConcurrent(maxConcurrency int) (map[string]interface{
 		err   error
 	}
 
-	resultCh := make(chan result, len(s.filedValueMap))
+	resultCh := make(chan result, len(s.fieldValueMap))
 	sem := make(chan struct{}, maxConcurrency)
 	if maxConcurrency <= 0 {
-		sem = make(chan struct{}, len(s.filedValueMap)) // No limit
+		sem = make(chan struct{}, len(s.fieldValueMap)) // No limit
 	}
 
 	var wg sync.WaitGroup
-	for fieldName := range s.filedValueMap {
+	for fieldName := range s.fieldValueMap {
 		wg.Add(1)
 		go func(name string) {
 			defer wg.Done()

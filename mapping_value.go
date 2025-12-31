@@ -9,22 +9,31 @@ import (
 	"strings"
 )
 
+// MappingValueI is an interface for accessing mapping values by key.
 type MappingValueI interface {
 	Key(k string) (interface{}, error)
 	String() string
 }
 
+// MappingValue represents a decoded Solidity mapping value.
+// Values can be accessed by key using the Key method.
+// The storage location is calculated as keccak256(encode(key) . slot).
 type MappingValue struct {
-	baseSlotIndex common.Hash
+	baseSlotIndex common.Hash // Base storage slot of the mapping
 
-	keyTyp SolidityTyp
+	keyTyp SolidityTyp // Type of the mapping key
 
-	valueTyp Variable
+	valueTyp Variable // Type of the mapping value
 
-	f GetValueStorageAtFunc
+	f GetValueStorageAtFunc // Function to read storage
 }
 
-// slotIndex = abi.encode(key,slot)
+// Key retrieves the value associated with the given key in the mapping.
+// The key string is encoded based on the key type:
+//   - uint/int: decimal string representation
+//   - address: hex string with or without 0x prefix
+//   - bytes/string: raw bytes
+// Returns an error if the key type is not supported or encoding fails.
 func (m MappingValue) Key(k string) (interface{}, error) {
 	var keyByte []byte
 	var err error
@@ -40,7 +49,7 @@ func (m MappingValue) Key(k string) (interface{}, error) {
 	case AddressTy:
 		keyByte, err = encodeHexString(k)
 	default:
-		return nil, fmt.Errorf("invalid key type: %s", m.keyTyp)
+		return nil, fmt.Errorf(ErrInvalidKeyType, m.keyTyp)
 
 	}
 
