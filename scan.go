@@ -39,6 +39,9 @@ type Variable interface {
 	Len() uint
 
 	Slot() common.Hash
+
+	// WithSlot returns a copy of this variable with a different slot index
+	WithSlot(slot common.Hash) Variable
 }
 
 // Type enumerator
@@ -137,6 +140,14 @@ func (s SolidityInt) Slot() common.Hash {
 	return s.SlotIndex
 }
 
+func (s *SolidityInt) WithSlot(slot common.Hash) Variable {
+	return &SolidityInt{
+		SlotIndex: slot,
+		Length:    s.Length,
+		Offset:    s.Offset,
+	}
+}
+
 type SolidityUint struct {
 	SlotIndex common.Hash
 
@@ -179,6 +190,14 @@ func (s SolidityUint) Slot() common.Hash {
 	return s.SlotIndex
 }
 
+func (s *SolidityUint) WithSlot(slot common.Hash) Variable {
+	return &SolidityUint{
+		SlotIndex: slot,
+		Length:    s.Length,
+		Offset:    s.Offset,
+	}
+}
+
 type SolidityAddress struct {
 	SlotIndex common.Hash
 
@@ -211,6 +230,13 @@ func (s SolidityAddress) Len() uint {
 
 func (s SolidityAddress) Slot() common.Hash {
 	return s.SlotIndex
+}
+
+func (s *SolidityAddress) WithSlot(slot common.Hash) Variable {
+	return &SolidityAddress{
+		SlotIndex: slot,
+		Offset:    s.Offset,
+	}
 }
 
 type SolidityBool struct {
@@ -246,6 +272,13 @@ func (s SolidityBool) Len() uint {
 
 func (s SolidityBool) Slot() common.Hash {
 	return s.SlotIndex
+}
+
+func (s *SolidityBool) WithSlot(slot common.Hash) Variable {
+	return &SolidityBool{
+		SlotIndex: slot,
+		Offset:    s.Offset,
+	}
 }
 
 type SolidityString struct {
@@ -343,6 +376,12 @@ func (s SolidityString) Slot() common.Hash {
 	return s.SlotIndex
 }
 
+func (s *SolidityString) WithSlot(slot common.Hash) Variable {
+	return &SolidityString{
+		SlotIndex: slot,
+	}
+}
+
 type SolidityBytes struct {
 	SlotIndex common.Hash
 
@@ -378,6 +417,14 @@ func (s SolidityBytes) Len() uint {
 
 func (s SolidityBytes) Slot() common.Hash {
 	return s.SlotIndex
+}
+
+func (s *SolidityBytes) WithSlot(slot common.Hash) Variable {
+	return &SolidityBytes{
+		SlotIndex: slot,
+		Length:    s.Length,
+		Offset:    s.Offset,
+	}
 }
 
 // bytes = byte[] = uint8[]
@@ -472,6 +519,13 @@ func (s SoliditySlice) Slot() common.Hash {
 	return s.SlotIndex
 }
 
+func (s *SoliditySlice) WithSlot(slot common.Hash) Variable {
+	return &SoliditySlice{
+		SlotIndex: slot,
+		UnitTyp:   s.UnitTyp,
+	}
+}
+
 type SolidityArray struct {
 	SlotIndex common.Hash
 
@@ -552,6 +606,14 @@ func (s SolidityArray) Slot() common.Hash {
 	return s.SlotIndex
 }
 
+func (s *SolidityArray) WithSlot(slot common.Hash) Variable {
+	return &SolidityArray{
+		SlotIndex:  slot,
+		UnitLength: s.UnitLength,
+		UnitTyp:    s.UnitTyp,
+	}
+}
+
 type SolidityStruct struct {
 	SlotIndex common.Hash
 	// field name and value mapping
@@ -583,6 +645,13 @@ func (s SolidityStruct) Slot() common.Hash {
 	return s.SlotIndex
 }
 
+func (s *SolidityStruct) WithSlot(slot common.Hash) Variable {
+	return &SolidityStruct{
+		SlotIndex:     slot,
+		FiledValueMap: s.FiledValueMap,
+	}
+}
+
 type SolidityMapping struct {
 	SlotIndex common.Hash
 
@@ -612,4 +681,12 @@ func (s SolidityMapping) Len() uint {
 
 func (s SolidityMapping) Slot() common.Hash {
 	return s.SlotIndex
+}
+
+func (s *SolidityMapping) WithSlot(slot common.Hash) Variable {
+	return &SolidityMapping{
+		SlotIndex: slot,
+		KeyTyp:    s.KeyTyp,
+		ValueTyp:  s.ValueTyp,
+	}
 }

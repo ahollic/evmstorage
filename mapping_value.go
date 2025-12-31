@@ -5,7 +5,6 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
-	"reflect"
 	"strconv"
 	"strings"
 )
@@ -51,9 +50,9 @@ func (m MappingValue) Key(k string) (interface{}, error) {
 
 	slotIndex := crypto.Keccak256Hash(keyByte, m.baseSlotIndex.Bytes())
 
-	reflect.ValueOf(m.valueTyp).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(slotIndex))
-
-	return m.valueTyp.Value(m.f)
+	// Use WithSlot to create a copy with the new slot index (no reflection needed)
+	newValueTyp := m.valueTyp.WithSlot(slotIndex)
+	return newValueTyp.Value(m.f)
 
 }
 

@@ -52,6 +52,9 @@ type Contract struct {
 	// client holds the ethclient for connection reuse
 	client   *ethclient.Client
 	clientMu sync.Mutex
+
+	// varsMu protects concurrent access to Variables and StorageLayout
+	varsMu sync.RWMutex
 }
 
 type VariableDesc struct {
@@ -68,6 +71,9 @@ func NewContract(address common.Address, rpcNode string) *Contract {
 }
 
 func (c *Contract) ParseByStorageLayout(layOutJson string) (err error) {
+	c.varsMu.Lock()
+	defer c.varsMu.Unlock()
+
 	err = json.Unmarshal([]byte(layOutJson), &c.StorageLayout)
 	if err != nil {
 		err = fmt.Errorf("parse storage layout error: %v", err)
@@ -95,6 +101,9 @@ func (c *Contract) ParseByStorageLayout(layOutJson string) (err error) {
 }
 
 func (c *Contract) GetVariableValue(name string) (interface{}, error) {
+	c.varsMu.RLock()
+	defer c.varsMu.RUnlock()
+
 	v, ok := c.Variables[name]
 	if !ok {
 		return nil, fmt.Errorf("variable %q not found", name)
@@ -139,6 +148,9 @@ func (c *Contract) Close() {
 }
 
 func (c *Contract) GetAllVariables() []VariableDesc {
+	c.varsMu.RLock()
+	defer c.varsMu.RUnlock()
+
 	var variables []VariableDesc
 	for k, v := range c.Variables {
 		variables = append(variables, VariableDesc{

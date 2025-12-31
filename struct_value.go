@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"github.com/ethereum/go-ethereum/common"
 	"math/big"
-	"reflect"
 	"strings"
 )
 
@@ -27,16 +26,13 @@ func (s StructValue) Field(fd string) (interface{}, error) {
 		return nil, fmt.Errorf("field %q not found", fd)
 	}
 
-	oldSlot := filedValue.Slot()
-
+	// Calculate new slot index
 	slotIndex := new(big.Int)
 	slotIndex.Add(s.baseSlotIndex.Big(), filedValue.Slot().Big())
 
-	// convert the slotIndex to common.Hash and assign it to the SlotIndex field of filed Value.V, using reflection
-	reflect.ValueOf(filedValue).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(common.BigToHash(slotIndex)))
-	value, err := filedValue.Value(s.f)
-	reflect.ValueOf(filedValue).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(oldSlot))
-	return value, err
+	// Use WithSlot to create a copy with the new slot index (no reflection needed)
+	newField := filedValue.WithSlot(common.BigToHash(slotIndex))
+	return newField.Value(s.f)
 
 }
 
