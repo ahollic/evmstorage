@@ -18,11 +18,9 @@
 package storagescan
 
 import (
-	"context"
 	"fmt"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/ethereum/go-ethereum/ethclient"
 	"math/big"
 )
 
@@ -32,32 +30,6 @@ type SolidityTyp uint8
 // GetValueStorageAtFunc is a function that retrieves the value at a given storage slot.
 // It returns the 32-byte value stored at the slot, or an error if the read fails.
 type GetValueStorageAtFunc func(s common.Hash) ([]byte, error)
-
-// GenGetStorageValueFunc this is a wrapper for the storage at function
-//
-// Deprecated: This function creates a new RPC connection that cannot be closed,
-// leading to resource leaks. Use Contract.GetStorageAt instead for automatic
-// connection reuse, or Contract.Close() after you're done.
-//
-// Example of proper usage:
-//   contract := storagescan.NewContract(address, rpcNode)
-//   defer contract.Close()
-//   value, err := contract.GetVariableValue("variableName")
-func GenGetStorageValueFunc(ctx context.Context, rpcNode string, contractAddr common.Address) GetValueStorageAtFunc {
-	cli, err := ethclient.DialContext(ctx, rpcNode)
-	if err != nil {
-		return func(s common.Hash) ([]byte, error) {
-			return nil, fmt.Errorf("dial failed: %w", err)
-		}
-	}
-	return func(s common.Hash) ([]byte, error) {
-		value, err := cli.StorageAt(ctx, contractAddr, s, nil)
-		if err != nil {
-			return nil, fmt.Errorf("storage at failed: %w", err)
-		}
-		return value, nil
-	}
-}
 
 // Variable represents a Solidity variable stored in contract storage.
 // It provides methods to get the type, value, length, slot, and create copies with different slots.

@@ -25,9 +25,6 @@ const (
 	// Default batch size for batch operations
 	DefaultBatchSize = 100
 
-	// Default concurrency limit for concurrent operations
-	DefaultConcurrencyLimit = 10
-
 	// Default cache sizes
 	DefaultCacheSize = 1000
 	DefaultMaxCacheSize = 10000
