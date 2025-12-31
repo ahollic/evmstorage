@@ -45,9 +45,13 @@ func (s UintSliceValue) Index(i uint64) (interface{}, error) {
 }
 
 func (s UintSliceValue) String() string {
-	values := make([]interface{}, 0)
+	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, _ := s.Index(i)
+		v, err := s.Index(i)
+		if err != nil {
+			values = append(values, fmt.Sprintf("<error: %v>", err))
+			continue
+		}
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
@@ -86,9 +90,13 @@ func (s IntSliceValue) Index(i uint64) (interface{}, error) {
 }
 
 func (s IntSliceValue) String() string {
-	values := make([]interface{}, 0)
+	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, _ := s.Index(i)
+		v, err := s.Index(i)
+		if err != nil {
+			values = append(values, fmt.Sprintf("<error: %v>", err))
+			continue
+		}
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
@@ -115,9 +123,13 @@ func (s StringSliceValue) Index(i uint64) (interface{}, error) {
 }
 
 func (s StringSliceValue) String() string {
-	values := make([]interface{}, 0)
+	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, _ := s.Index(i)
+		v, err := s.Index(i)
+		if err != nil {
+			values = append(values, fmt.Sprintf("<error: %v>", err))
+			continue
+		}
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
@@ -152,9 +164,13 @@ func (b BoolSliceValue) Index(i uint64) (interface{}, error) {
 }
 
 func (b BoolSliceValue) String() string {
-	values := make([]interface{}, 0)
+	values := make([]interface{}, 0, b.length)
 	for i := uint64(0); i < b.length; i++ {
-		v, _ := b.Index(i)
+		v, err := b.Index(i)
+		if err != nil {
+			values = append(values, fmt.Sprintf("<error: %v>", err))
+			continue
+		}
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
@@ -181,9 +197,13 @@ func (a AddressSliceValue) Index(i uint64) (interface{}, error) {
 }
 
 func (a AddressSliceValue) String() string {
-	values := make([]interface{}, 0)
+	values := make([]interface{}, 0, a.length)
 	for i := uint64(0); i < a.length; i++ {
-		v, _ := a.Index(i)
+		v, err := a.Index(i)
+		if err != nil {
+			values = append(values, fmt.Sprintf("<error: %v>", err))
+			continue
+		}
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
@@ -221,9 +241,13 @@ func (b BytesSliceValue) Index(i uint64) (interface{}, error) {
 }
 
 func (b BytesSliceValue) String() string {
-	values := make([]interface{}, 0)
+	values := make([]interface{}, 0, b.length)
 	for i := uint64(0); i < b.length; i++ {
-		v, _ := b.Index(i)
+		v, err := b.Index(i)
+		if err != nil {
+			values = append(values, fmt.Sprintf("<error: %v>", err))
+			continue
+		}
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
@@ -269,9 +293,13 @@ func (s StructSliceValue) Index(i uint64) (interface{}, error) {
 }
 
 func (s StructSliceValue) String() string {
-	values := make([]interface{}, 0)
+	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, _ := s.Index(i)
+		v, err := s.Index(i)
+		if err != nil {
+			values = append(values, fmt.Sprintf("<error: %v>", err))
+			continue
+		}
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)

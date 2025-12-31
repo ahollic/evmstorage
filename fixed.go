@@ -82,6 +82,15 @@ func (s *SolidityFixed) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+func (s *SolidityFixed) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	return &SolidityFixed{
+		SlotIndex:      slot,
+		TotalBits:      s.TotalBits,
+		FractionalBits: s.FractionalBits,
+		Offset:         offset,
+	}
+}
+
 // SolidityFunction represents a function type in Solidity.
 // Functions are stored as a 24-byte value consisting of:
 // - address (20 bytes) - the contract address
@@ -141,6 +150,13 @@ func (s *SolidityFunction) WithSlot(slot common.Hash) Variable {
 	return &SolidityFunction{
 		SlotIndex: slot,
 		Offset:    s.Offset,
+	}
+}
+
+func (s *SolidityFunction) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	return &SolidityFunction{
+		SlotIndex: slot,
+		Offset:    offset,
 	}
 }
 

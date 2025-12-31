@@ -9,6 +9,9 @@ import (
 	"sync"
 )
 
+// DefaultMaxConcurrency is the default maximum number of concurrent goroutines for batch operations.
+const DefaultMaxConcurrency = 20
+
 // BatchGetValueFunc retrieves multiple storage values in a single batch
 type BatchGetValueFunc func(slots []common.Hash) (map[common.Hash][]byte, error)
 
@@ -23,6 +26,9 @@ func (c *Contract) BatchGetStorageAt(ctx context.Context, slots []common.Hash) (
 	var wg sync.WaitGroup
 	errChan := make(chan error, len(slots))
 
+	// Semaphore to limit concurrent goroutines
+	sem := make(chan struct{}, DefaultMaxConcurrency)
+
 	// Batch size limit per RPC call
 	const batchSize = 100
 
@@ -36,6 +42,9 @@ func (c *Contract) BatchGetStorageAt(ctx context.Context, slots []common.Hash) (
 		wg.Add(1)
 		go func(batchSlots []common.Hash) {
 			defer wg.Done()
+			sem <- struct{}{}        // Acquire semaphore
+			defer func() { <-sem }() // Release semaphore
+
 			for _, slot := range batchSlots {
 				value, err := c.client.StorageAt(ctx, c.Address, slot, nil)
 				if err != nil {
@@ -73,10 +82,16 @@ func (c *Contract) BatchGetStorageAtRPC(ctx context.Context, slots []common.Hash
 	var mu sync.Mutex
 	errChan := make(chan error, len(slots))
 
+	// Semaphore to limit concurrent goroutines
+	sem := make(chan struct{}, DefaultMaxConcurrency)
+
 	for _, slot := range slots {
 		wg.Add(1)
 		go func(s common.Hash) {
 			defer wg.Done()
+			sem <- struct{}{}        // Acquire semaphore
+			defer func() { <-sem }() // Release semaphore
+
 			value, err := c.client.StorageAt(ctx, c.Address, s, nil)
 			if err != nil {
 				errChan <- fmt.Errorf(ErrSlotReadFailed, s.Hex(), "batch RPC", err)
@@ -169,10 +184,16 @@ func (bc *BatchClient) BatchGetStorageAt(ctx context.Context, contractAddr commo
 	var mu sync.Mutex
 	errChan := make(chan error, len(slots))
 
+	// Semaphore to limit concurrent goroutines
+	sem := make(chan struct{}, DefaultMaxConcurrency)
+
 	for _, slot := range slots {
 		wg.Add(1)
 		go func(s common.Hash) {
 			defer wg.Done()
+			sem <- struct{}{}        // Acquire semaphore
+			defer func() { <-sem }() // Release semaphore
+
 			value, err := bc.client.StorageAt(ctx, contractAddr, s, nil)
 			if err != nil {
 				errChan <- fmt.Errorf(ErrSlotReadFailed, s.Hex(), "batch client", err)

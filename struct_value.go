@@ -43,12 +43,16 @@ func (s StructValue) Field(fd string) (interface{}, error) {
 }
 
 func (s StructValue) String() string {
-	var fSting string
+	var fString string
 	for fieldName := range s.fieldValueMap {
-		v, _ := s.Field(fieldName)
-		fSting += fmt.Sprintf("%v:%v ", fieldName, v)
+		v, err := s.Field(fieldName)
+		if err != nil {
+			fString += fmt.Sprintf("%v:<error: %v> ", fieldName, err)
+			continue
+		}
+		fString += fmt.Sprintf("%v:%v ", fieldName, v)
 	}
-	return "struct{" + strings.TrimRight(fSting, " ") + "}"
+	return "struct{" + strings.TrimRight(fString, " ") + "}"
 }
 
 // FieldsConcurrent retrieves all struct fields concurrently

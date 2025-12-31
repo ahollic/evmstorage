@@ -34,7 +34,15 @@ type SolidityTyp uint8
 type GetValueStorageAtFunc func(s common.Hash) ([]byte, error)
 
 // GenGetStorageValueFunc this is a wrapper for the storage at function
-// Deprecated: Use Contract.GetStorageAt instead to reuse connections
+//
+// Deprecated: This function creates a new RPC connection that cannot be closed,
+// leading to resource leaks. Use Contract.GetStorageAt instead for automatic
+// connection reuse, or Contract.Close() after you're done.
+//
+// Example of proper usage:
+//   contract := storagescan.NewContract(address, rpcNode)
+//   defer contract.Close()
+//   value, err := contract.GetVariableValue("variableName")
 func GenGetStorageValueFunc(ctx context.Context, rpcNode string, contractAddr common.Address) GetValueStorageAtFunc {
 	cli, err := ethclient.DialContext(ctx, rpcNode)
 	if err != nil {
@@ -70,6 +78,11 @@ type Variable interface {
 	// WithSlot returns a copy of this variable with a different slot index.
 	// This is used to avoid modifying shared state when accessing nested structures.
 	WithSlot(slot common.Hash) Variable
+
+	// WithSlotAndOffset returns a copy of this variable with a different slot index and offset.
+	// For types that don't support offset (like string, slice), only the slot is changed.
+	// This replaces reflection-based field assignment for better type safety and performance.
+	WithSlotAndOffset(slot common.Hash, offset uint) Variable
 }
 
 // Type enumerator
@@ -187,6 +200,14 @@ func (s *SolidityInt) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+func (s *SolidityInt) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	return &SolidityInt{
+		SlotIndex: slot,
+		Length:    s.Length,
+		Offset:    offset,
+	}
+}
+
 // SolidityUint represents an unsigned integer type in Solidity (uint8, uint16, ..., uint256).
 type SolidityUint struct {
 	SlotIndex common.Hash // Storage slot where this integer is stored
@@ -238,6 +259,14 @@ func (s *SolidityUint) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+func (s *SolidityUint) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	return &SolidityUint{
+		SlotIndex: slot,
+		Length:    s.Length,
+		Offset:    offset,
+	}
+}
+
 // SolidityAddress represents an Ethereum address type (20 bytes).
 type SolidityAddress struct {
 	SlotIndex common.Hash // Storage slot where this address is stored
@@ -277,6 +306,13 @@ func (s *SolidityAddress) WithSlot(slot common.Hash) Variable {
 	return &SolidityAddress{
 		SlotIndex: slot,
 		Offset:    s.Offset,
+	}
+}
+
+func (s *SolidityAddress) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	return &SolidityAddress{
+		SlotIndex: slot,
+		Offset:    offset,
 	}
 }
 
@@ -320,6 +356,13 @@ func (s *SolidityBool) WithSlot(slot common.Hash) Variable {
 	return &SolidityBool{
 		SlotIndex: slot,
 		Offset:    s.Offset,
+	}
+}
+
+func (s *SolidityBool) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	return &SolidityBool{
+		SlotIndex: slot,
+		Offset:    offset,
 	}
 }
 
@@ -427,6 +470,11 @@ func (s *SolidityString) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+func (s *SolidityString) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	// String type doesn't use offset, just update slot
+	return s.WithSlot(slot)
+}
+
 // SolidityBytes represents a fixed-size bytes type in Solidity (bytes1, bytes2, ..., bytes32).
 type SolidityBytes struct {
 	SlotIndex common.Hash // Storage slot where this bytes value is stored
@@ -470,6 +518,14 @@ func (s *SolidityBytes) WithSlot(slot common.Hash) Variable {
 		SlotIndex: slot,
 		Length:    s.Length,
 		Offset:    s.Offset,
+	}
+}
+
+func (s *SolidityBytes) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	return &SolidityBytes{
+		SlotIndex: slot,
+		Length:    s.Length,
+		Offset:    offset,
 	}
 }
 
@@ -576,6 +632,11 @@ func (s *SoliditySlice) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+func (s *SoliditySlice) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	// Slice type doesn't use offset, just update slot
+	return s.WithSlot(slot)
+}
+
 // SolidityArray represents a fixed-size array type in Solidity (e.g., uint[10], address[5]).
 // The elements are stored consecutively starting from the slot.
 type SolidityArray struct {
@@ -666,6 +727,11 @@ func (s *SolidityArray) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+func (s *SolidityArray) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	// Array type doesn't use offset, just update slot
+	return s.WithSlot(slot)
+}
+
 // SolidityStruct represents a struct type in Solidity.
 // Fields are stored consecutively in storage, potentially packed into fewer slots.
 type SolidityStruct struct {
@@ -708,6 +774,11 @@ func (s *SolidityStruct) WithSlot(slot common.Hash) Variable {
 	}
 }
 
+func (s *SolidityStruct) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	// Struct type doesn't use offset, just update slot
+	return s.WithSlot(slot)
+}
+
 // SolidityMapping represents a mapping type in Solidity (e.g., mapping(address => uint)).
 // Values are stored at keccak256(encode(key) . slot) where . is concatenation.
 type SolidityMapping struct {
@@ -743,4 +814,9 @@ func (s *SolidityMapping) WithSlot(slot common.Hash) Variable {
 		KeyTyp:    s.KeyTyp,
 		ValueTyp:  s.ValueTyp,
 	}
+}
+
+func (s *SolidityMapping) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+	// Mapping type doesn't use offset, just update slot
+	return s.WithSlot(slot)
 }

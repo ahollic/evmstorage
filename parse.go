@@ -7,7 +7,6 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"math/big"
-	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -45,6 +44,14 @@ type StorageType struct {
 
 // Contract represents a deployed Ethereum smart contract whose storage can be read.
 // It manages RPC connections and caches parsed storage layout information.
+//
+// Resource Management:
+// The Contract creates an RPC connection on first use. Always call Close() when done
+// to release resources, preferably using defer:
+//
+//	contract := storagescan.NewContract(address, rpcNode)
+//	defer contract.Close()
+//	value, err := contract.GetVariableValue("variableName")
 type Contract struct {
 	Address common.Address `json:"address"` // Contract address
 
@@ -100,11 +107,12 @@ func (c *Contract) ParseByStorageLayout(layOutJson string) (err error) {
 		if err != nil {
 			return fmt.Errorf(ErrGetVariableByType, s.Type, err)
 		}
-		reflect.ValueOf(v).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(slotIndex))
+		// Use WithSlotAndOffset to set slot and offset without reflection
 		if v.Len() < SlotSizeBits && offset != 0 {
-			reflect.ValueOf(v).Elem().FieldByName("Offset").Set(reflect.ValueOf(uint(offset)))
+			c.Variables[variableName] = v.WithSlotAndOffset(slotIndex, uint(offset))
+		} else {
+			c.Variables[variableName] = v.WithSlot(slotIndex)
 		}
-		c.Variables[variableName] = v
 
 	}
 	return
@@ -272,11 +280,12 @@ func (c *Contract) getVariableByVariableType(vt string) (Variable, error) {
 							return nil, err
 						}
 
-						reflect.ValueOf(mv).Elem().FieldByName("SlotIndex").Set(reflect.ValueOf(slotIndex))
+						// Use WithSlotAndOffset to set slot and offset without reflection
 						if mv.Len() < SlotSizeBits && offset != 0 {
-							reflect.ValueOf(mv).Elem().FieldByName("Offset").Set(reflect.ValueOf(uint(offset)))
+							fieldValueMap[m.Label] = mv.WithSlotAndOffset(slotIndex, uint(offset))
+						} else {
+							fieldValueMap[m.Label] = mv.WithSlot(slotIndex)
 						}
-						fieldValueMap[m.Label] = mv
 					}
 
 					return &SolidityStruct{
