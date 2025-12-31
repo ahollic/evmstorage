@@ -6,11 +6,36 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"math/big"
+	"strings"
 	"sync"
 )
 
 // DefaultMaxConcurrency is the default maximum number of concurrent goroutines for batch operations.
 const DefaultMaxConcurrency = 20
+
+// MultiError aggregates multiple errors into a single error.
+type MultiError []error
+
+// Error returns a formatted string containing all errors.
+func (me MultiError) Error() string {
+	if len(me) == 0 {
+		return "no errors"
+	}
+	if len(me) == 1 {
+		return me[0].Error()
+	}
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("%d errors occurred:", len(me)))
+	for i, err := range me {
+		sb.WriteString(fmt.Sprintf("\n  %d. %s", i+1, err.Error()))
+	}
+	return sb.String()
+}
+
+// HasErrors returns true if there are any errors.
+func (me MultiError) HasErrors() bool {
+	return len(me) > 0
+}
 
 // BatchGetValueFunc retrieves multiple storage values in a single batch
 type BatchGetValueFunc func(slots []common.Hash) (map[common.Hash][]byte, error)
@@ -61,11 +86,14 @@ func (c *Contract) BatchGetStorageAt(ctx context.Context, slots []common.Hash) (
 	wg.Wait()
 	close(errChan)
 
-	// Check for errors
+	// Collect all errors
+	var errors MultiError
 	for err := range errChan {
-		if err != nil {
-			return nil, err
-		}
+		errors = append(errors, err)
+	}
+
+	if errors.HasErrors() {
+		return results, errors
 	}
 
 	return results, nil
@@ -106,11 +134,14 @@ func (c *Contract) BatchGetStorageAtRPC(ctx context.Context, slots []common.Hash
 	wg.Wait()
 	close(errChan)
 
-	// Check for errors
+	// Collect all errors
+	var errors MultiError
 	for err := range errChan {
-		if err != nil {
-			return nil, err
-		}
+		errors = append(errors, err)
+	}
+
+	if errors.HasErrors() {
+		return results, errors
 	}
 
 	return results, nil
@@ -208,11 +239,14 @@ func (bc *BatchClient) BatchGetStorageAt(ctx context.Context, contractAddr commo
 	wg.Wait()
 	close(errChan)
 
-	// Check for errors
-	select {
-	case err := <-errChan:
-		return nil, err
-	default:
+	// Collect all errors
+	var errors MultiError
+	for err := range errChan {
+		errors = append(errors, err)
+	}
+
+	if errors.HasErrors() {
+		return results, errors
 	}
 
 	return results, nil
