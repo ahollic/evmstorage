@@ -1,5 +1,10 @@
 package storagescan
 
+import (
+	"errors"
+	"fmt"
+)
+
 // Storage layout and encoding constants
 const (
 	// Storage slot size in bits
@@ -47,3 +52,84 @@ const (
 	ErrFieldReadFailed       = "failed to get value for field %s: %w"
 	ErrInvalidSlot           = "invalid slot value"
 )
+
+// Base error types for use with errors.Is() and errors.As()
+var (
+	// ErrBaseVariableNotFound is returned when a variable name is not found in the contract
+	ErrBaseVariableNotFound = errors.New("variable not found")
+
+	// ErrBaseFieldNotFound is returned when a struct field name is not found
+	ErrBaseFieldNotFound = errors.New("field not found")
+
+	// ErrBaseIndexOutOfBounds is returned when an array index is out of range
+	ErrBaseIndexOutOfBounds = errors.New("index out of bounds")
+
+	// ErrBaseInvalidKeyType is returned when a mapping key type is not supported
+	ErrBaseInvalidKeyType = errors.New("invalid key type")
+
+	// ErrBaseUnknownType is returned when a variable type cannot be determined
+	ErrBaseUnknownType = errors.New("unknown type")
+
+	// ErrBaseDialFailed is returned when RPC connection fails
+	ErrBaseDialFailed = errors.New("dial failed")
+
+	// ErrBaseLayoutParse is returned when storage layout parsing fails
+	ErrBaseLayoutParse = errors.New("layout parse failed")
+)
+
+// VariableError wraps an error with variable name context.
+type VariableError struct {
+	Name string
+	Err  error
+}
+
+func (e *VariableError) Error() string {
+	return fmt.Sprintf("variable %q: %v", e.Name, e.Err)
+}
+
+func (e *VariableError) Unwrap() error {
+	return e.Err
+}
+
+// FieldError wraps an error with field name context.
+type FieldError struct {
+	Name string
+	Err  error
+}
+
+func (e *FieldError) Error() string {
+	return fmt.Sprintf("field %q: %v", e.Name, e.Err)
+}
+
+func (e *FieldError) Unwrap() error {
+	return e.Err
+}
+
+// IndexError wraps an error with index context.
+type IndexError struct {
+	Index uint64
+	Len   uint64
+	Err   error
+}
+
+func (e *IndexError) Error() string {
+	return fmt.Sprintf("index %d out of bounds [0, %d)", e.Index, e.Len)
+}
+
+func (e *IndexError) Unwrap() error {
+	return e.Err
+}
+
+// SlotError wraps an error with slot context.
+type SlotError struct {
+	Slot string
+	Err  error
+}
+
+func (e *SlotError) Error() string {
+	return fmt.Sprintf("slot %s: %v", e.Slot, e.Err)
+}
+
+func (e *SlotError) Unwrap() error {
+	return e.Err
+}
