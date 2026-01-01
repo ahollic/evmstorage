@@ -1,4 +1,4 @@
-package storagescan
+package evmstorage
 
 import (
 	"context"

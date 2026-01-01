@@ -1,13 +1,14 @@
-package storagescan
+package evmstorage
 
 import (
 	"context"
 	"fmt"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/ethclient"
 	"math/big"
 	"strings"
 	"sync"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/ethclient"
 )
 
 // DefaultMaxConcurrency is the default maximum number of concurrent goroutines for batch operations.

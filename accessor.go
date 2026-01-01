@@ -1,13 +1,14 @@
-package storagescan
+package evmstorage
 
 import (
 	"fmt"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // ArrayAccessor is an interface for accessing array/slice elements by index.
@@ -50,9 +51,9 @@ func (s UintArrayAccessor) At(i uint64) (any, error) {
 	slotIndex.Add(s.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	su := Uint{
-		Length:    s.bitSize,
-		Offset:    uint(offset),
-		slot: common.BigToHash(slotIndex),
+		Length: s.bitSize,
+		Offset: uint(offset),
+		slot:   common.BigToHash(slotIndex),
 	}
 	return su.Read(s.f)
 
@@ -99,9 +100,9 @@ func (s IntArrayAccessor) At(i uint64) (any, error) {
 	slotIndex.Add(s.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	si := Int{
-		Length:    s.bitSize,
-		Offset:    uint(offset),
-		slot: common.BigToHash(slotIndex),
+		Length: s.bitSize,
+		Offset: uint(offset),
+		slot:   common.BigToHash(slotIndex),
 	}
 	return si.Read(s.f)
 
@@ -122,9 +123,9 @@ func (s IntArrayAccessor) String() string {
 }
 
 type StringArrayAccessor struct {
-	slot common.Hash
-	length    uint64
-	f         SlotReader
+	slot   common.Hash
+	length uint64
+	f      SlotReader
 }
 
 func (s StringArrayAccessor) Len() uint64 {
@@ -159,9 +160,9 @@ func (s StringArrayAccessor) String() string {
 }
 
 type BoolArrayAccessor struct {
-	slot common.Hash
-	length    uint64
-	f         SlotReader
+	slot   common.Hash
+	length uint64
+	f      SlotReader
 }
 
 func (b BoolArrayAccessor) Len() uint64 {
@@ -181,8 +182,8 @@ func (b BoolArrayAccessor) At(i uint64) (any, error) {
 	slotIndex.Add(b.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	sb := Bool{
-		slot: common.BigToHash(slotIndex),
-		Offset:    uint(offset),
+		slot:   common.BigToHash(slotIndex),
+		Offset: uint(offset),
 	}
 
 	return sb.Read(b.f)
@@ -204,9 +205,9 @@ func (b BoolArrayAccessor) String() string {
 }
 
 type AddressArrayAccessor struct {
-	slot common.Hash
-	length    uint64
-	f         SlotReader
+	slot   common.Hash
+	length uint64
+	f      SlotReader
 }
 
 func (a AddressArrayAccessor) Len() uint64 {
@@ -267,9 +268,9 @@ func (b BytesArrayAccessor) At(i uint64) (any, error) {
 	slotIndex.Add(b.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
 	sb := Bytes{
-		slot: common.BigToHash(slotIndex),
-		Length:    b.bitSize,
-		Offset:    uint(offset),
+		slot:   common.BigToHash(slotIndex),
+		Length: b.bitSize,
+		Offset: uint(offset),
 	}
 	return sb.Read(b.f)
 }
@@ -289,8 +290,8 @@ func (b BytesArrayAccessor) String() string {
 }
 
 type StructArrayAccessor struct {
-	slot       common.Hash
-	fields   map[string]Variable
+	slot            common.Hash
+	fields          map[string]Variable
 	length          uint64
 	f               SlotReader
 	structSlotCount uint64
@@ -324,7 +325,7 @@ func (s StructArrayAccessor) At(i uint64) (any, error) {
 	slotIndex := new(big.Int)
 	slotIndex.Add(s.slot.Big(), big.NewInt(int64(i)*int64(ssv.maxSlotCount())))
 	ss := Struct{
-		slot:     common.BigToHash(slotIndex),
+		slot:   common.BigToHash(slotIndex),
 		Fields: s.fields,
 	}
 	return ss.Read(s.f)
@@ -494,6 +495,7 @@ func (m MappingAccessor) KeyType() Type {
 //   - uint/int: decimal string representation
 //   - address: hex string with or without 0x prefix
 //   - bytes/string: raw bytes
+//
 // Returns an error if the key type is not supported or encoding fails.
 func (m MappingAccessor) At(k string) (any, error) {
 	var keyByte []byte

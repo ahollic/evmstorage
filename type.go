@@ -1,4 +1,4 @@
-package storagescan
+package evmstorage
 
 import "github.com/ethereum/go-ethereum/common"
 
@@ -47,9 +47,9 @@ const (
 	TypeAddress
 	TypeBytes
 	TypeStruct
-	TypeFixed   = iota // Fixed-point numbers
-	TypeFunction       // Function pointers
-	TypeTuple          // Tuple/multi-value
+	TypeFixed    = iota // Fixed-point numbers
+	TypeFunction        // Function pointers
+	TypeTuple           // Tuple/multi-value
 )
 
 func (t Type) String() string {

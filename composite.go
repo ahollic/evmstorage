@@ -1,7 +1,8 @@
-package storagescan
+package evmstorage
 
 import (
 	"fmt"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -33,10 +34,10 @@ func (s Slice) Read(f SlotReader) (any, error) {
 			return nil, fmt.Errorf("unexpected type for TypeInt: %T", s.ElemType)
 		}
 		return IntArrayAccessor{
-			slot:     valueSlotIndex,
-			length:   length,
-			bitSize:  si.Length,
-			f:        f,
+			slot:    valueSlotIndex,
+			length:  length,
+			bitSize: si.Length,
+			f:       f,
 		}, nil
 	case TypeUint:
 		su, ok := s.ElemType.(*Uint)
@@ -44,10 +45,10 @@ func (s Slice) Read(f SlotReader) (any, error) {
 			return nil, fmt.Errorf("unexpected type for TypeUint: %T", s.ElemType)
 		}
 		return UintArrayAccessor{
-			slot:     valueSlotIndex,
-			length:   length,
-			bitSize:  su.Length,
-			f:        f,
+			slot:    valueSlotIndex,
+			length:  length,
+			bitSize: su.Length,
+			f:       f,
 		}, nil
 	case TypeBytes:
 		sb, ok := s.ElemType.(*Bytes)
@@ -55,10 +56,10 @@ func (s Slice) Read(f SlotReader) (any, error) {
 			return nil, fmt.Errorf("unexpected type for TypeBytes: %T", s.ElemType)
 		}
 		return BytesArrayAccessor{
-			slot:     valueSlotIndex,
-			length:   length,
-			bitSize:  sb.Length,
-			f:        f,
+			slot:    valueSlotIndex,
+			length:  length,
+			bitSize: sb.Length,
+			f:       f,
 		}, nil
 	case TypeStruct:
 		ss, ok := s.ElemType.(*Struct)
@@ -112,8 +113,8 @@ func (s Slice) Slot() common.Hash {
 
 func (s *Slice) AtSlot(slot common.Hash) Variable {
 	return &Slice{
-		slot: slot,
-		ElemType:   s.ElemType,
+		slot:     slot,
+		ElemType: s.ElemType,
 	}
 }
 
@@ -177,29 +178,29 @@ func (s Array) Read(f SlotReader) (any, error) {
 			return nil, fmt.Errorf("unexpected type for TypeStruct: %T", s.ElemType)
 		}
 		return StructArrayAccessor{
-			slot:     s.slot,
-			length:        s.Size,
+			slot:   s.slot,
+			length: s.Size,
 			fields: ss.Fields,
-			f:             f,
+			f:      f,
 		}, nil
 
 	case TypeBool:
 		return BoolArrayAccessor{
-			length:    s.Size,
-			slot: s.slot,
-			f:         f,
+			length: s.Size,
+			slot:   s.slot,
+			f:      f,
 		}, nil
 	case TypeString:
 		return StringArrayAccessor{
-			length:    s.Size,
-			slot: s.slot,
-			f:         f,
+			length: s.Size,
+			slot:   s.slot,
+			f:      f,
 		}, nil
 	case TypeAddress:
 		return AddressArrayAccessor{
-			length:    s.Size,
-			slot: s.slot,
-			f:         f,
+			length: s.Size,
+			slot:   s.slot,
+			f:      f,
 		}, nil
 
 	}
@@ -246,8 +247,8 @@ func (s Struct) Type() Type {
 func (s Struct) Read(f SlotReader) (any, error) {
 	return StructAccessor{
 		baseSlot: s.slot,
-		fields: s.Fields,
-		f:             f,
+		fields:   s.Fields,
+		f:        f,
 	}, nil
 
 }
@@ -293,9 +294,9 @@ func (s Mapping) Type() Type {
 func (s Mapping) Read(f SlotReader) (any, error) {
 	m := MappingAccessor{
 		baseSlot: s.slot,
-		keyTyp:        s.KeyTyp,
-		valueTyp:      s.ValueTyp,
-		f:             f,
+		keyTyp:   s.KeyTyp,
+		valueTyp: s.ValueTyp,
+		f:        f,
 	}
 	return m, nil
 
@@ -311,9 +312,9 @@ func (s Mapping) Slot() common.Hash {
 
 func (s *Mapping) AtSlot(slot common.Hash) Variable {
 	return &Mapping{
-		slot: slot,
-		KeyTyp:    s.KeyTyp,
-		ValueTyp:  s.ValueTyp,
+		slot:     slot,
+		KeyTyp:   s.KeyTyp,
+		ValueTyp: s.ValueTyp,
 	}
 }
 

@@ -1,4 +1,4 @@
-package storagescan
+package evmstorage
 
 import (
 	"errors"
@@ -14,8 +14,8 @@ const (
 	SlotSizeBytes = 32
 
 	// String encoding
-	LongStringFlag       = 1  // Last bit = 1 for long strings
-	StringLengthMultiplier = 2 // Length is encoded as length*2
+	LongStringFlag         = 1  // Last bit = 1 for long strings
+	StringLengthMultiplier = 2  // Length is encoded as length*2
 	ShortStringMaxBytes    = 31 // Max bytes for in-slot storage
 
 	// Bit operations
@@ -31,26 +31,26 @@ const (
 	DefaultBatchSize = 100
 
 	// Default cache sizes
-	DefaultCacheSize = 1000
+	DefaultCacheSize    = 1000
 	DefaultMaxCacheSize = 10000
 )
 
 // Error message templates
 const (
 	ErrVariableNotFound    = "variable %q not found"
-	ErrFieldNotFound        = "field %q not found"
-	ErrInvalidUintString    = "invalid uint string: %s"
-	ErrInvalidHexString     = "invalid hex string: %s"
-	ErrIndexOutOfBounds     = "index %d out of bounds [0, %d)"
-	ErrUnknownVariableType   = "unknown variable type: %s"
-	ErrInvalidKeyType        = "invalid key type: %s"
-	ErrParseIntFailed        = "parse int failed: %w"
-	ErrSlotReadFailed        = "read slot %s for variable %s failed: %w"
-	ErrDialFailed            = "dial rpc node failed: %w"
-	ErrStorageLayoutParse    = "parse storage layout error: %v"
-	ErrGetVariableByType     = "get variable by type %s failed: %w"
-	ErrFieldReadFailed       = "failed to get value for field %s: %w"
-	ErrInvalidSlot           = "invalid slot value"
+	ErrFieldNotFound       = "field %q not found"
+	ErrInvalidUintString   = "invalid uint string: %s"
+	ErrInvalidHexString    = "invalid hex string: %s"
+	ErrIndexOutOfBounds    = "index %d out of bounds [0, %d)"
+	ErrUnknownVariableType = "unknown variable type: %s"
+	ErrInvalidKeyType      = "invalid key type: %s"
+	ErrParseIntFailed      = "parse int failed: %w"
+	ErrSlotReadFailed      = "read slot %s for variable %s failed: %w"
+	ErrDialFailed          = "dial rpc node failed: %w"
+	ErrStorageLayoutParse  = "parse storage layout error: %v"
+	ErrGetVariableByType   = "get variable by type %s failed: %w"
+	ErrFieldReadFailed     = "failed to get value for field %s: %w"
+	ErrInvalidSlot         = "invalid slot value"
 )
 
 // Base error types for use with errors.Is() and errors.As()

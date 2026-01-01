@@ -1,4 +1,4 @@
-// Package storagescan provides utilities for reading and decoding Ethereum smart contract storage.
+// Package evmstorage provides utilities for reading and decoding Ethereum smart contract storage.
 //
 // It supports parsing Solidity storage layouts (solc compiler output) and reading contract
 // state directly from the blockchain via RPC. This is useful for inspecting contract state,
@@ -20,7 +20,7 @@
 //
 // # Basic Usage
 //
-//	contract := storagescan.New(address, rpcURL)
+//	contract := evmstorage.New(address, rpcURL)
 //	defer contract.Close()
 //
 //	// Load the storage layout from solc output
@@ -34,23 +34,23 @@
 //
 //	// Access mapping values by key
 //	balances, _ := contract.ReadVariable("balances")
-//	balance, _ := balances.(storagescan.MappingAccessor).At("0x123...")
+//	balance, _ := balances.(evmstorage.MappingAccessor).At("0x123...")
 //
 //	// Access array elements by index
 //	users, _ := contract.ReadVariable("users")
-//	user, _ := users.(storagescan.ArrayAccessor).At(0)
-//	length := users.(storagescan.ArrayAccessor).Len()
+//	user, _ := users.(evmstorage.ArrayAccessor).At(0)
+//	length := users.(evmstorage.ArrayAccessor).Len()
 //
 //	// Access struct fields by name
 //	info, _ := contract.ReadVariable("tokenInfo")
-//	name, _ := info.(storagescan.StructAccessor).Field("name")
-//	fields := info.(storagescan.StructAccessor).Fields()
+//	name, _ := info.(evmstorage.StructAccessor).Field("name")
+//	fields := info.(evmstorage.StructAccessor).Fields()
 //
 // # Caching
 //
 // For better performance when reading multiple variables, use a cached contract:
 //
-//	cached := storagescan.NewCachedContract(contract, 1000, time.Minute)
+//	cached := evmstorage.NewCachedContract(contract, 1000, time.Minute)
 //	value, err := cached.ReadVariable("owner")
 //
 // # Error Handling
@@ -58,9 +58,9 @@
 // The package provides structured error types that support errors.Is() and errors.As():
 //
 //	if err != nil {
-//	    var vErr *storagescan.VariableError
+//	    var vErr *evmstorage.VariableError
 //	    if errors.As(err, &vErr) {
 //	        // Handle variable-specific error
 //	    }
 //	}
-package storagescan
+package evmstorage

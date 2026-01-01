@@ -1,21 +1,21 @@
-package storagescan_test
+package evmstorage_test
 
 import (
 	"errors"
 	"fmt"
 	"log"
 
-	"github.com/ahollic/storagescan"
+	"github.com/ahollic/evmstorage"
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// Example_basicUsage demonstrates basic usage of the storagescan package.
+// Example_basicUsage demonstrates basic usage of the evmstorage package.
 func Example_basicUsage() {
 	// Create a contract instance
 	address := common.HexToAddress("0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984") // Uniswap V3 Factory
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	// Load the storage layout (you need to provide the actual layout JSON from solc)
@@ -50,7 +50,7 @@ func Example_mappingAccess() {
 	address := common.HexToAddress("0x...")
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	// Assume we have a mapping like: mapping(address => uint256) balances;
@@ -64,7 +64,7 @@ func Example_mappingAccess() {
 	}
 
 	// Type assert to MappingAccessor and access by key
-	mapping, ok := balances.(storagescan.MappingAccessor)
+	mapping, ok := balances.(evmstorage.MappingAccessor)
 	if !ok {
 		log.Fatal("not a mapping")
 	}
@@ -88,7 +88,7 @@ func Example_arrayAccess() {
 	address := common.HexToAddress("0x...")
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	// Assume we have an array like: address[] owners;
@@ -102,7 +102,7 @@ func Example_arrayAccess() {
 	}
 
 	// Type assert to ArrayAccessor
-	array, ok := owners.(storagescan.ArrayAccessor)
+	array, ok := owners.(evmstorage.ArrayAccessor)
 	if !ok {
 		log.Fatal("not an array")
 	}
@@ -126,7 +126,7 @@ func Example_structAccess() {
 	address := common.HexToAddress("0x...")
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	// Assume we have a struct with multiple fields
@@ -140,7 +140,7 @@ func Example_structAccess() {
 	}
 
 	// Type assert to StructAccessor
-	structVal, ok := tokenInfo.(storagescan.StructAccessor)
+	structVal, ok := tokenInfo.(evmstorage.StructAccessor)
 	if !ok {
 		log.Fatal("not a struct")
 	}
@@ -169,7 +169,7 @@ func Example_cachedContract() {
 	address := common.HexToAddress("0x...")
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	layoutJSON := `{...}` // Your storage layout JSON
@@ -178,7 +178,7 @@ func Example_cachedContract() {
 	// Create a cached contract
 	// maxCacheSize: 1000 entries
 	// ttl: 1 minute
-	cached := storagescan.NewCachedContract(contract, 1000, 60)
+	cached := evmstorage.NewCachedContract(contract, 1000, 60)
 
 	// Read variables (will be cached)
 	owner, _ := cached.ReadVariable("owner")
@@ -200,7 +200,7 @@ func Example_errorHandling() {
 	address := common.HexToAddress("0x...")
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	layoutJSON := `{...}` // Your storage layout JSON
@@ -210,13 +210,13 @@ func Example_errorHandling() {
 	_, err := contract.ReadVariable("nonExistent")
 	if err != nil {
 		// Check if it's a VariableError using errors.As
-		var vErr *storagescan.VariableError
+		var vErr *evmstorage.VariableError
 		if errors.As(err, &vErr) {
 			fmt.Printf("Variable error: %s\n", vErr.Name)
 		}
 
 		// Check if it matches a base error using errors.Is
-		if errors.Is(err, storagescan.ErrBaseVariableNotFound) {
+		if errors.Is(err, evmstorage.ErrBaseVariableNotFound) {
 			fmt.Println("Variable not found")
 		}
 	}
@@ -227,7 +227,7 @@ func Example_listVariables() {
 	address := common.HexToAddress("0x...")
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	layoutJSON := `{...}` // Your storage layout JSON
@@ -245,7 +245,7 @@ func Example_concurrentStructAccess() {
 	address := common.HexToAddress("0x...")
 	rpcURL := "https://eth.llamarpc.com"
 
-	contract := storagescan.New(address, rpcURL)
+	contract := evmstorage.New(address, rpcURL)
 	defer contract.Close()
 
 	layoutJSON := `{...}` // Your storage layout JSON
@@ -253,7 +253,7 @@ func Example_concurrentStructAccess() {
 
 	// Read a struct with many fields
 	tokenInfo, _ := contract.ReadVariable("tokenInfo")
-	structVal := tokenInfo.(storagescan.StructAccessor)
+	structVal := tokenInfo.(evmstorage.StructAccessor)
 
 	// Fetch all fields concurrently with a max concurrency limit
 	fields, err := structVal.FieldsConcurrent(10)

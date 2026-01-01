@@ -1,6 +1,6 @@
-# StorageScan
+# EvmStorage
 
-StorageScan is a contract variable query tool on EVM chain (ETH, BSC, HECO, etc.)
+EvmStorage is a contract variable query tool on EVM chain (ETH, BSC, HECO, etc.)
 Through the `getStorageAt()` function, it allows us to get the value of the variable according to the slot address, including private variables.
 
 ## Features
@@ -14,7 +14,7 @@ Through the `getStorageAt()` function, it allows us to get the value of the vari
 ## Installation
 
 ```bash
-go get github.com/ahollic/storagescan
+go get github.com/ahollic/evmstorage
 ```
 
 ## Quick Start
@@ -28,7 +28,7 @@ go get github.com/ahollic/storagescan
 ### Example Contract
 
 ```solidity
-contract StorageScan {
+contract EvmStorage {
     // int type
     int8   private int1 = -8;    // slot 0x0
     int128 private int2 = 128;   // slot 0x0 (packed)
@@ -119,7 +119,7 @@ This generates a `storage-layout.json` file like:
   "storage": [
     {
       "astId": 5,
-      "contract": "storage_scan_examples.sol:StorageScan",
+      "contract": "storage_scan_examples.sol:EvmStorage",
       "label": "int1",
       "offset": 0,
       "slot": "0",
@@ -145,7 +145,7 @@ import (
     "fmt"
     "log"
 
-    "github.com/ahollic/storagescan"
+    "github.com/ahollic/evmstorage"
     "github.com/ethereum/go-ethereum/common"
 )
 
@@ -161,7 +161,7 @@ func main() {
     }`
 
     // Create contract instance
-    contract := storagescan.New(common.HexToAddress(contractAddress), rpcNode)
+    contract := evmstorage.New(common.HexToAddress(contractAddress), rpcNode)
     defer contract.Close()
 
     // Load the storage layout
@@ -184,7 +184,7 @@ func main() {
     fmt.Printf("struct value: %v\n", i)  // Output: struct{id:1 value:entity}
 
     // Access struct fields
-    structVal := i.(storagescan.StructAccessor)
+    structVal := i.(evmstorage.StructAccessor)
     fieldValue, err := structVal.Field("value")
     if err != nil {
         log.Fatal(err)
@@ -203,7 +203,7 @@ func main() {
     fmt.Printf("slice value: %v\n", slice1)  // Output: slice value: [1 2 3 4 5]
 
     // Access array elements
-    arrayVal := slice1.(storagescan.ArrayAccessor)
+    arrayVal := slice1.(evmstorage.ArrayAccessor)
     firstElement, err := arrayVal.At(0)
     if err != nil {
         log.Fatal(err)
@@ -221,7 +221,7 @@ func main() {
     }
 
     // Access mapping by key
-    mappingVal := mapping1.(storagescan.MappingAccessor)
+    mappingVal := mapping1.(evmstorage.MappingAccessor)
     value, err := mappingVal.At("1")
     if err != nil {
         log.Fatal(err)
@@ -242,7 +242,7 @@ For better performance when reading multiple variables:
 // Create a cached contract
 // maxCacheSize: 1000 entries
 // ttl: 1 minute
-cached := storagescan.NewCachedContract(contract, 1000, time.Minute)
+cached := evmstorage.NewCachedContract(contract, 1000, time.Minute)
 
 // Read variables (will be cached)
 owner, _ := cached.ReadVariable("owner")
@@ -264,13 +264,13 @@ The package provides structured error types:
 value, err := contract.ReadVariable("nonExistent")
 if err != nil {
     // Check if it's a VariableError
-    var vErr *storagescan.VariableError
+    var vErr *evmstorage.VariableError
     if errors.As(err, &vErr) {
         fmt.Printf("Variable error: %s\n", vErr.Name)
     }
 
     // Check if it matches a base error
-    if errors.Is(err, storagescan.ErrBaseVariableNotFound) {
+    if errors.Is(err, evmstorage.ErrBaseVariableNotFound) {
         fmt.Println("Variable not found")
     }
 }

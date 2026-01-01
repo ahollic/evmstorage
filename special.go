@@ -1,10 +1,11 @@
-package storagescan
+package evmstorage
 
 import (
 	"fmt"
-	"github.com/ethereum/go-ethereum/common"
 	"math/big"
 	"strings"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Fixed represents a fixed-point number type in Solidity.
@@ -97,14 +98,14 @@ func (s *Fixed) AtSlotOffset(slot common.Hash, offset uint) Variable {
 // - function selector (4 bytes) - the first 4 bytes of keccak256(function signature)
 type Function struct {
 	SlotIndex common.Hash
-	Offset     uint
+	Offset    uint
 }
 
 // FunctionInfo contains the decoded function information
 type FunctionInfo struct {
 	Address   common.Address // Contract address
-	Selector  []byte          // 4-byte function selector
-	Signature string          // Full function signature (if available)
+	Selector  []byte         // 4-byte function selector
+	Signature string         // Full function signature (if available)
 }
 
 func (s Function) Type() Type {

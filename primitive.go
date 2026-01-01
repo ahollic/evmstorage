@@ -1,9 +1,10 @@
-package storagescan
+package evmstorage
 
 import (
+	"math/big"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
-	"math/big"
 )
 
 // Int represents a signed integer type in Solidity (int8, int16, ..., int256).
@@ -175,15 +176,15 @@ func (s Address) Slot() common.Hash {
 
 func (s *Address) AtSlot(slot common.Hash) Variable {
 	return &Address{
-		slot: slot,
-		Offset:    s.Offset,
+		slot:   slot,
+		Offset: s.Offset,
 	}
 }
 
 func (s *Address) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	return &Address{
-		slot: slot,
-		Offset:    offset,
+		slot:   slot,
+		Offset: offset,
 	}
 }
 
@@ -224,15 +225,15 @@ func (s Bool) Slot() common.Hash {
 
 func (s *Bool) AtSlot(slot common.Hash) Variable {
 	return &Bool{
-		slot: slot,
-		Offset:    s.Offset,
+		slot:   slot,
+		Offset: s.Offset,
 	}
 }
 
 func (s *Bool) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	return &Bool{
-		slot: slot,
-		Offset:    offset,
+		slot:   slot,
+		Offset: offset,
 	}
 }
 
@@ -385,16 +386,16 @@ func (s Bytes) Slot() common.Hash {
 
 func (s *Bytes) AtSlot(slot common.Hash) Variable {
 	return &Bytes{
-		slot: slot,
-		Length:    s.Length,
-		Offset:    s.Offset,
+		slot:   slot,
+		Length: s.Length,
+		Offset: s.Offset,
 	}
 }
 
 func (s *Bytes) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	return &Bytes{
-		slot: slot,
-		Length:    s.Length,
-		Offset:    offset,
+		slot:   slot,
+		Length: s.Length,
+		Offset: offset,
 	}
 }

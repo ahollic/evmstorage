@@ -1,17 +1,18 @@
-package storagescan
+package evmstorage
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/ethclient"
 	"math/big"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/ethclient"
 )
 
 // Contract represents a deployed Ethereum smart contract whose storage can be read.
@@ -21,7 +22,7 @@ import (
 // The Contract creates an RPC connection on first use. Always call Close() when done
 // to release resources, preferably using defer:
 //
-//	contract := storagescan.New(address, rpcNode)
+//	contract := evmstorage.New(address, rpcNode)
 //	defer contract.Close()
 //	value, err := contract.ReadVariable("variableName")
 type Contract struct {

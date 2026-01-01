@@ -1,4 +1,4 @@
-module github.com/ahollic/storagescan
+module github.com/ahollic/evmstorage
 
 go 1.21
 
