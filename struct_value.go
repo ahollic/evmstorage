@@ -8,43 +8,43 @@ import (
 	"sync"
 )
 
-// StructValueI is an interface for accessing struct field values.
-type StructValueI interface {
+// StructReader is an interface for accessing struct field values.
+type StructReader interface {
 	Field(f string) (interface{}, error)
 	String() string
 }
 
-// StructValue represents a decoded Solidity struct value.
+// StructAccessor represents a decoded Solidity struct value.
 // Fields can be accessed by name using the Field method.
-type StructValue struct {
-	baseSlotIndex common.Hash // Base storage slot of the struct
+type StructAccessor struct {
+	baseSlot common.Hash // Base storage slot of the struct
 
-	fieldValueMap map[string]Variable // Map of field names to their Variable representations
+	fields map[string]Variable // Map of field names to their Variable representations
 
-	f GetValueStorageAtFunc // Function to read storage
+	f SlotReader // Function to read storage
 }
 
 // Field retrieves the value of a struct field by name.
 // Returns an error if the field name is not found.
-func (s StructValue) Field(fd string) (interface{}, error) {
-	fieldValue, ok := s.fieldValueMap[fd]
+func (s StructAccessor) Field(fd string) (interface{}, error) {
+	fieldValue, ok := s.fields[fd]
 	if !ok {
 		return nil, fmt.Errorf(ErrFieldNotFound, fd)
 	}
 
 	// Calculate new slot index
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.baseSlotIndex.Big(), fieldValue.Slot().Big())
+	slotIndex.Add(s.baseSlot.Big(), fieldValue.Slot().Big())
 
 	// Use WithSlot to create a copy with the new slot index (no reflection needed)
-	newField := fieldValue.WithSlot(common.BigToHash(slotIndex))
-	return newField.Value(s.f)
+	newField := fieldValue.AtSlot(common.BigToHash(slotIndex))
+	return newField.Read(s.f)
 
 }
 
-func (s StructValue) String() string {
+func (s StructAccessor) String() string {
 	var fString string
-	for fieldName := range s.fieldValueMap {
+	for fieldName := range s.fields {
 		v, err := s.Field(fieldName)
 		if err != nil {
 			fString += fmt.Sprintf("%v:<error: %v> ", fieldName, err)
@@ -57,21 +57,21 @@ func (s StructValue) String() string {
 
 // FieldsConcurrent retrieves all struct fields concurrently
 // maxConcurrency limits the number of concurrent goroutines (0 for unlimited)
-func (s StructValue) FieldsConcurrent(maxConcurrency int) (map[string]interface{}, error) {
+func (s StructAccessor) FieldsConcurrent(maxConcurrency int) (map[string]interface{}, error) {
 	type result struct {
 		name  string
 		value interface{}
 		err   error
 	}
 
-	resultCh := make(chan result, len(s.fieldValueMap))
+	resultCh := make(chan result, len(s.fields))
 	sem := make(chan struct{}, maxConcurrency)
 	if maxConcurrency <= 0 {
-		sem = make(chan struct{}, len(s.fieldValueMap)) // No limit
+		sem = make(chan struct{}, len(s.fields)) // No limit
 	}
 
 	var wg sync.WaitGroup
-	for fieldName := range s.fieldValueMap {
+	for fieldName := range s.fields {
 		wg.Add(1)
 		go func(name string) {
 			defer wg.Done()
@@ -104,6 +104,6 @@ func (s StructValue) FieldsConcurrent(maxConcurrency int) (map[string]interface{
 }
 
 // FieldsConcurrentWithLimit retrieves all struct fields concurrently with a default concurrency limit of 10
-func (s StructValue) FieldsConcurrentWithLimit() (map[string]interface{}, error) {
+func (s StructAccessor) FieldsConcurrentWithLimit() (map[string]interface{}, error) {
 	return s.FieldsConcurrent(10)
 }

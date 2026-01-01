@@ -6,48 +6,48 @@ import (
 	"math/big"
 )
 
-// SliceArrayValueI is an interface for accessing array/slice elements by index.
-type SliceArrayValueI interface {
-	Index(i uint64) (interface{}, error)
+// ArrayAccessor is an interface for accessing array/slice elements by index.
+type ArrayAccessor interface {
+	At(i uint64) (interface{}, error)
 	String() string
 }
 
-// UintSliceValue represents a dynamically-sized array of unsigned integers.
-type UintSliceValue struct {
-	slotIndex common.Hash // Starting storage slot
+// UintArrayAccessor represents a dynamically-sized array of unsigned integers.
+type UintArrayAccessor struct {
+	slot common.Hash // Starting storage slot
 
-	uintBitLength uint // Bit length of each element (8, 16, ..., 256)
+	bitSize uint // Bit length of each element (8, 16, ..., 256)
 
 	length uint64 // Number of elements in the array
 
-	f GetValueStorageAtFunc // Function to read storage
+	f SlotReader // Function to read storage
 }
 
-func (s UintSliceValue) Index(i uint64) (interface{}, error) {
+func (s UintArrayAccessor) At(i uint64) (interface{}, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
 
-	beginBit := i * uint64(s.uintBitLength)
+	beginBit := i * uint64(s.bitSize)
 
 	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
+	slotIndex.Add(s.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
-	su := SolidityUint{
-		Length:    s.uintBitLength,
+	su := Uint{
+		Length:    s.bitSize,
 		Offset:    uint(offset),
-		SlotIndex: common.BigToHash(slotIndex),
+		slot: common.BigToHash(slotIndex),
 	}
-	return su.Value(s.f)
+	return su.Read(s.f)
 
 }
 
-func (s UintSliceValue) String() string {
+func (s UintArrayAccessor) String() string {
 	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, err := s.Index(i)
+		v, err := s.At(i)
 		if err != nil {
 			values = append(values, fmt.Sprintf("<error: %v>", err))
 			continue
@@ -58,41 +58,41 @@ func (s UintSliceValue) String() string {
 
 }
 
-type IntSliceValue struct {
-	slotIndex common.Hash
+type IntArrayAccessor struct {
+	slot common.Hash
 
-	uintBitLength uint
+	bitSize uint
 
 	length uint64
 
-	f GetValueStorageAtFunc
+	f SlotReader
 }
 
-func (s IntSliceValue) Index(i uint64) (interface{}, error) {
+func (s IntArrayAccessor) At(i uint64) (interface{}, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
 
-	beginBit := i * uint64(s.uintBitLength)
+	beginBit := i * uint64(s.bitSize)
 
 	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
+	slotIndex.Add(s.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
-	si := SolidityInt{
-		Length:    s.uintBitLength,
+	si := Int{
+		Length:    s.bitSize,
 		Offset:    uint(offset),
-		SlotIndex: common.BigToHash(slotIndex),
+		slot: common.BigToHash(slotIndex),
 	}
-	return si.Value(s.f)
+	return si.Read(s.f)
 
 }
 
-func (s IntSliceValue) String() string {
+func (s IntArrayAccessor) String() string {
 	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, err := s.Index(i)
+		v, err := s.At(i)
 		if err != nil {
 			values = append(values, fmt.Sprintf("<error: %v>", err))
 			continue
@@ -103,29 +103,29 @@ func (s IntSliceValue) String() string {
 
 }
 
-type StringSliceValue struct {
-	slotIndex common.Hash
+type StringArrayAccessor struct {
+	slot common.Hash
 	length    uint64
-	f         GetValueStorageAtFunc
+	f         SlotReader
 }
 
-func (s StringSliceValue) Index(i uint64) (interface{}, error) {
+func (s StringArrayAccessor) At(i uint64) (interface{}, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(i)))
-	ss := SolidityString{
-		SlotIndex: common.BigToHash(slotIndex)}
-	return ss.Value(s.f)
+	slotIndex.Add(s.slot.Big(), big.NewInt(int64(i)))
+	ss := String{
+		slot: common.BigToHash(slotIndex)}
+	return ss.Read(s.f)
 
 }
 
-func (s StringSliceValue) String() string {
+func (s StringArrayAccessor) String() string {
 	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, err := s.Index(i)
+		v, err := s.At(i)
 		if err != nil {
 			values = append(values, fmt.Sprintf("<error: %v>", err))
 			continue
@@ -136,13 +136,13 @@ func (s StringSliceValue) String() string {
 
 }
 
-type BoolSliceValue struct {
-	slotIndex common.Hash
+type BoolArrayAccessor struct {
+	slot common.Hash
 	length    uint64
-	f         GetValueStorageAtFunc
+	f         SlotReader
 }
 
-func (b BoolSliceValue) Index(i uint64) (interface{}, error) {
+func (b BoolArrayAccessor) At(i uint64) (interface{}, error) {
 	if i >= b.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, b.length)
 	}
@@ -152,21 +152,21 @@ func (b BoolSliceValue) Index(i uint64) (interface{}, error) {
 	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(b.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
+	slotIndex.Add(b.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
-	sb := SolidityBool{
-		SlotIndex: common.BigToHash(slotIndex),
+	sb := Bool{
+		slot: common.BigToHash(slotIndex),
 		Offset:    uint(offset),
 	}
 
-	return sb.Value(b.f)
+	return sb.Read(b.f)
 
 }
 
-func (b BoolSliceValue) String() string {
+func (b BoolArrayAccessor) String() string {
 	values := make([]interface{}, 0, b.length)
 	for i := uint64(0); i < b.length; i++ {
-		v, err := b.Index(i)
+		v, err := b.At(i)
 		if err != nil {
 			values = append(values, fmt.Sprintf("<error: %v>", err))
 			continue
@@ -177,29 +177,29 @@ func (b BoolSliceValue) String() string {
 
 }
 
-type AddressSliceValue struct {
-	slotIndex common.Hash
+type AddressArrayAccessor struct {
+	slot common.Hash
 	length    uint64
-	f         GetValueStorageAtFunc
+	f         SlotReader
 }
 
-func (a AddressSliceValue) Index(i uint64) (interface{}, error) {
+func (a AddressArrayAccessor) At(i uint64) (interface{}, error) {
 	if i >= a.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, a.length)
 	}
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(a.slotIndex.Big(), big.NewInt(int64(i)))
-	sa := SolidityAddress{
-		SlotIndex: common.BigToHash(slotIndex)}
-	return sa.Value(a.f)
+	slotIndex.Add(a.slot.Big(), big.NewInt(int64(i)))
+	sa := Address{
+		slot: common.BigToHash(slotIndex)}
+	return sa.Read(a.f)
 
 }
 
-func (a AddressSliceValue) String() string {
+func (a AddressArrayAccessor) String() string {
 	values := make([]interface{}, 0, a.length)
 	for i := uint64(0); i < a.length; i++ {
-		v, err := a.Index(i)
+		v, err := a.At(i)
 		if err != nil {
 			values = append(values, fmt.Sprintf("<error: %v>", err))
 			continue
@@ -210,40 +210,40 @@ func (a AddressSliceValue) String() string {
 
 }
 
-type BytesSliceValue struct {
-	slotIndex common.Hash
+type BytesArrayAccessor struct {
+	slot common.Hash
 
-	uintBitLength uint
+	bitSize uint
 
 	length uint64
 
-	f GetValueStorageAtFunc
+	f SlotReader
 }
 
-func (b BytesSliceValue) Index(i uint64) (interface{}, error) {
+func (b BytesArrayAccessor) At(i uint64) (interface{}, error) {
 	if i >= b.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, b.length)
 	}
 
-	beginBit := i * uint64(b.uintBitLength)
+	beginBit := i * uint64(b.bitSize)
 
 	offset := beginBit % SlotSizeBits
 
 	slotIndex := new(big.Int)
-	slotIndex.Add(b.slotIndex.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
+	slotIndex.Add(b.slot.Big(), big.NewInt(int64(beginBit/SlotSizeBits)))
 
-	sb := SolidityBytes{
-		SlotIndex: common.BigToHash(slotIndex),
-		Length:    b.uintBitLength,
+	sb := Bytes{
+		slot: common.BigToHash(slotIndex),
+		Length:    b.bitSize,
 		Offset:    uint(offset),
 	}
-	return sb.Value(b.f)
+	return sb.Read(b.f)
 }
 
-func (b BytesSliceValue) String() string {
+func (b BytesArrayAccessor) String() string {
 	values := make([]interface{}, 0, b.length)
 	for i := uint64(0); i < b.length; i++ {
-		v, err := b.Index(i)
+		v, err := b.At(i)
 		if err != nil {
 			values = append(values, fmt.Sprintf("<error: %v>", err))
 			continue
@@ -254,20 +254,20 @@ func (b BytesSliceValue) String() string {
 
 }
 
-type StructSliceValue struct {
-	slotIndex       common.Hash
-	fieldValueMap   map[string]Variable
+type StructArrayAccessor struct {
+	slot       common.Hash
+	fields   map[string]Variable
 	length          uint64
-	f               GetValueStorageAtFunc
+	f               SlotReader
 	structSlotCount uint64
 }
 
-func (s *StructSliceValue) maxSlotCount() uint64 {
+func (s *StructArrayAccessor) maxSlotCount() uint64 {
 	if s.structSlotCount > 0 {
 		return s.structSlotCount
 	}
 	var max uint64
-	for _, fieldValue := range s.fieldValueMap {
+	for _, fieldValue := range s.fields {
 		if fieldValue.Slot().Big().Uint64() > max {
 			max = fieldValue.Slot().Big().Uint64()
 		}
@@ -276,7 +276,7 @@ func (s *StructSliceValue) maxSlotCount() uint64 {
 	return s.structSlotCount
 }
 
-func (s StructSliceValue) Index(i uint64) (interface{}, error) {
+func (s StructArrayAccessor) At(i uint64) (interface{}, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
@@ -284,18 +284,18 @@ func (s StructSliceValue) Index(i uint64) (interface{}, error) {
 	// Create a pointer receiver to call maxSlotCount
 	ssv := &s
 	slotIndex := new(big.Int)
-	slotIndex.Add(s.slotIndex.Big(), big.NewInt(int64(i)*int64(ssv.maxSlotCount())))
-	ss := SolidityStruct{
-		SlotIndex:     common.BigToHash(slotIndex),
-		FieldValueMap: s.fieldValueMap,
+	slotIndex.Add(s.slot.Big(), big.NewInt(int64(i)*int64(ssv.maxSlotCount())))
+	ss := Struct{
+		slot:     common.BigToHash(slotIndex),
+		Fields: s.fields,
 	}
-	return ss.Value(s.f)
+	return ss.Read(s.f)
 }
 
-func (s StructSliceValue) String() string {
+func (s StructArrayAccessor) String() string {
 	values := make([]interface{}, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
-		v, err := s.Index(i)
+		v, err := s.At(i)
 		if err != nil {
 			values = append(values, fmt.Sprintf("<error: %v>", err))
 			continue

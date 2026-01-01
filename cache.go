@@ -10,9 +10,9 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// CachedStorageFunc wraps a GetValueStorageAtFunc with caching capabilities
+// CachedStorageFunc wraps a SlotReader with caching capabilities
 type CachedStorageFunc struct {
-	f            GetValueStorageAtFunc
+	f            SlotReader
 	cache        map[common.Hash][]byte
 	mu           sync.RWMutex
 	hits         int64
@@ -25,7 +25,7 @@ type CachedStorageFunc struct {
 // NewCachedStorageFunc creates a new cached storage function
 // maxCacheSize: maximum number of entries to cache (0 for unlimited)
 // ttl: time-to-live for cache entries (0 for no expiration)
-func NewCachedStorageFunc(f GetValueStorageAtFunc, maxCacheSize int, ttl time.Duration) *CachedStorageFunc {
+func NewCachedStorageFunc(f SlotReader, maxCacheSize int, ttl time.Duration) *CachedStorageFunc {
 	return &CachedStorageFunc{
 		f:            f,
 		cache:        make(map[common.Hash][]byte, maxCacheSize),
@@ -169,8 +169,8 @@ func (c *CachedStorageFunc) WarmUp(ctx context.Context, slots []common.Hash) err
 // CachedStorageAtFunc is a function type that matches the CachedStorageFunc.Get signature
 type CachedStorageAtFunc func(slot common.Hash) ([]byte, error)
 
-// GetCachedStorageAtFunc returns the cached function as a GetValueStorageAtFunc
-func (c *CachedStorageFunc) GetCachedStorageAtFunc() GetValueStorageAtFunc {
+// GetCachedStorageAtFunc returns the cached function as a SlotReader
+func (c *CachedStorageFunc) GetCachedStorageAtFunc() SlotReader {
 	return c.Get
 }
 
@@ -182,7 +182,7 @@ type CachedContract struct {
 
 // NewCachedContract creates a new contract with caching enabled
 func NewCachedContract(contract *Contract, maxCacheSize int, ttl time.Duration) *CachedContract {
-	cacheFunc := NewCachedStorageFunc(contract.GetStorageAt, maxCacheSize, ttl)
+	cacheFunc := NewCachedStorageFunc(contract.ReadSlot, maxCacheSize, ttl)
 	return &CachedContract{
 		Contract: contract,
 		cache:    cacheFunc,
@@ -190,7 +190,7 @@ func NewCachedContract(contract *Contract, maxCacheSize int, ttl time.Duration) 
 }
 
 // GetVariableValue retrieves a variable value using caching
-func (cc *CachedContract) GetVariableValue(name string) (interface{}, error) {
+func (cc *CachedContract) ReadVariable(name string) (interface{}, error) {
 	cc.Contract.varsMu.RLock()
 	defer cc.Contract.varsMu.RUnlock()
 
@@ -198,7 +198,7 @@ func (cc *CachedContract) GetVariableValue(name string) (interface{}, error) {
 	if !ok {
 		return nil, fmt.Errorf("variable %q not found", name)
 	}
-	return v.Value(cc.cache.Get)
+	return v.Read(cc.cache.Get)
 }
 
 // GetVariableValueCached retrieves a variable with explicit caching
@@ -210,7 +210,7 @@ func (cc *CachedContract) GetVariableValueCached(ctx context.Context, name strin
 	if !ok {
 		return nil, fmt.Errorf("variable %q not found", name)
 	}
-	return v.Value(func(slot common.Hash) ([]byte, error) {
+	return v.Read(func(slot common.Hash) ([]byte, error) {
 		return cc.cache.Get(slot)
 	})
 }

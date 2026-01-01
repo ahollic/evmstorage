@@ -24,105 +24,105 @@ import (
 	"math/big"
 )
 
-// SolidityTyp represents the type of a Solidity variable.
-type SolidityTyp uint8
+// Type represents the type of a Solidity variable.
+type Type uint8
 
-// GetValueStorageAtFunc is a function that retrieves the value at a given storage slot.
+// SlotReader is a function that retrieves the value at a given storage slot.
 // It returns the 32-byte value stored at the slot, or an error if the read fails.
-type GetValueStorageAtFunc func(s common.Hash) ([]byte, error)
+type SlotReader func(s common.Hash) ([]byte, error)
 
 // Variable represents a Solidity variable stored in contract storage.
 // It provides methods to get the type, value, length, slot, and create copies with different slots.
 type Variable interface {
-	// Typ returns the Solidity type of this variable.
-	Typ() SolidityTyp
+	// Type returns the Solidity type of this variable.
+	Type() Type
 
-	// Value retrieves and decodes the value of this variable from storage.
+	// Read retrieves and decodes the value of this variable from storage.
 	// The returned value is the decoded Go representation of the Solidity value.
-	Value(f GetValueStorageAtFunc) (interface{}, error)
+	Read(f SlotReader) (interface{}, error)
 
-	// Len returns the bit length of this variable.
-	Len() uint
+	// BitSize returns the bit length of this variable.
+	BitSize() uint
 
 	// Slot returns the storage slot index where this variable is stored.
 	Slot() common.Hash
 
-	// WithSlot returns a copy of this variable with a different slot index.
+	// AtSlot returns a copy of this variable with a different slot index.
 	// This is used to avoid modifying shared state when accessing nested structures.
-	WithSlot(slot common.Hash) Variable
+	AtSlot(slot common.Hash) Variable
 
-	// WithSlotAndOffset returns a copy of this variable with a different slot index and offset.
+	// AtSlotOffset returns a copy of this variable with a different slot index and offset.
 	// For types that don't support offset (like string, slice), only the slot is changed.
 	// This replaces reflection-based field assignment for better type safety and performance.
-	WithSlotAndOffset(slot common.Hash, offset uint) Variable
+	AtSlotOffset(slot common.Hash, offset uint) Variable
 }
 
 // Type enumerator
 const (
-	IntTy SolidityTyp = iota
-	UintTy
-	BoolTy
-	StringTy
-	SliceTy
-	ArrayTy
-	MappingTy
-	AddressTy
-	BytesTy
-	StructTy
-	FixedTy   = iota // Fixed-point numbers
-	FunctionTy       // Function pointers
-	TupleTy          // Tuple/multi-value
+	TypeInt Type = iota
+	TypeUint
+	TypeBool
+	TypeString
+	TypeDynamicArray
+	TypeFixedArray
+	TypeMapping
+	TypeAddress
+	TypeBytes
+	TypeStruct
+	TypeFixed   = iota // Fixed-point numbers
+	TypeFunction       // Function pointers
+	TypeTuple          // Tuple/multi-value
 )
 
-func (t SolidityTyp) String() string {
+func (t Type) String() string {
 	switch t {
-	case IntTy:
+	case TypeInt:
 		return "int"
-	case UintTy:
+	case TypeUint:
 		return "uint"
-	case BoolTy:
+	case TypeBool:
 		return "bool"
-	case StringTy:
+	case TypeString:
 		return "string"
-	case SliceTy:
-		return "slice"
-	case ArrayTy:
-		return "array"
-	case MappingTy:
+	case TypeDynamicArray:
+		return "dynamic array"
+	case TypeFixedArray:
+		return "fixed array"
+	case TypeMapping:
 		return "mapping"
-	case AddressTy:
+	case TypeAddress:
 		return "address"
-	case BytesTy:
+	case TypeBytes:
 		return "bytes"
-	case StructTy:
+	case TypeStruct:
 		return "struct"
-	case FixedTy:
+	case TypeFixed:
 		return "fixed"
-	case FunctionTy:
+	case TypeFunction:
 		return "function"
-	case TupleTy:
+	case TypeTuple:
 		return "tuple"
 	default:
 		return "unknown"
 	}
 }
 
-// SolidityInt represents a signed integer type in Solidity (int8, int16, ..., int256).
+// Int represents a signed integer type in Solidity (int8, int16, ..., int256).
 // Solidity uses two's complement for negative numbers.
-type SolidityInt struct {
-	SlotIndex common.Hash // Storage slot where this integer is stored
+type Int struct {
+	slot common.Hash // Storage slot where this integer is stored
 
 	Length uint // Bit length of the integer (8, 16, ..., 256)
 
 	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
-func (s SolidityInt) Typ() SolidityTyp {
-	return IntTy
+func (s Int) Type() Type {
+	return TypeInt
 }
 
-func (s SolidityInt) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	v, err := f(s.SlotIndex)
+func (s Int) Read(f SlotReader) (interface{}, error) {
+	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
 	}
@@ -156,45 +156,45 @@ func (s SolidityInt) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 }
 
-func (s SolidityInt) Len() uint {
+func (s Int) BitSize() uint {
 	return s.Length
 }
 
-func (s SolidityInt) Slot() common.Hash {
-	return s.SlotIndex
+func (s Int) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityInt) WithSlot(slot common.Hash) Variable {
-	return &SolidityInt{
-		SlotIndex: slot,
-		Length:    s.Length,
-		Offset:    s.Offset,
+func (s *Int) AtSlot(slot common.Hash) Variable {
+	return &Int{
+		slot:   slot,
+		Length: s.Length,
+		Offset: s.Offset,
 	}
 }
 
-func (s *SolidityInt) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
-	return &SolidityInt{
-		SlotIndex: slot,
-		Length:    s.Length,
-		Offset:    offset,
+func (s *Int) AtSlotOffset(slot common.Hash, offset uint) Variable {
+	return &Int{
+		slot:   slot,
+		Length: s.Length,
+		Offset: offset,
 	}
 }
 
-// SolidityUint represents an unsigned integer type in Solidity (uint8, uint16, ..., uint256).
-type SolidityUint struct {
-	SlotIndex common.Hash // Storage slot where this integer is stored
+// Uint represents an unsigned integer type in Solidity (uint8, uint16, ..., uint256).
+type Uint struct {
+	slot common.Hash // Storage slot where this integer is stored
 
 	Length uint // Bit length of the integer (8, 16, ..., 256)
 
 	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
-func (s SolidityUint) Typ() SolidityTyp {
-	return UintTy
+func (s Uint) Type() Type {
+	return TypeUint
 }
 
-func (s SolidityUint) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	v, err := f(s.SlotIndex)
+func (s Uint) Read(f SlotReader) (interface{}, error) {
+	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
 	}
@@ -215,43 +215,43 @@ func (s SolidityUint) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 }
 
-func (s SolidityUint) Len() uint {
+func (s Uint) BitSize() uint {
 	return s.Length
 }
 
-func (s SolidityUint) Slot() common.Hash {
-	return s.SlotIndex
+func (s Uint) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityUint) WithSlot(slot common.Hash) Variable {
-	return &SolidityUint{
-		SlotIndex: slot,
-		Length:    s.Length,
-		Offset:    s.Offset,
+func (s *Uint) AtSlot(slot common.Hash) Variable {
+	return &Uint{
+		slot:   slot,
+		Length: s.Length,
+		Offset: s.Offset,
 	}
 }
 
-func (s *SolidityUint) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
-	return &SolidityUint{
-		SlotIndex: slot,
-		Length:    s.Length,
-		Offset:    offset,
+func (s *Uint) AtSlotOffset(slot common.Hash, offset uint) Variable {
+	return &Uint{
+		slot:   slot,
+		Length: s.Length,
+		Offset: offset,
 	}
 }
 
-// SolidityAddress represents an Ethereum address type (20 bytes).
-type SolidityAddress struct {
-	SlotIndex common.Hash // Storage slot where this address is stored
+// Address represents an Ethereum address type (20 bytes).
+type Address struct {
+	slot common.Hash // Storage slot where this address is stored
 
 	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
-func (s SolidityAddress) Typ() SolidityTyp {
-	return AddressTy
+func (s Address) Type() Type {
+	return TypeAddress
 }
 
-func (s SolidityAddress) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	v, err := f(s.SlotIndex)
+func (s Address) Read(f SlotReader) (interface{}, error) {
+	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
 	}
@@ -266,42 +266,41 @@ func (s SolidityAddress) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	return common.BytesToAddress(vb.Bytes()), nil
 }
 
-func (s SolidityAddress) Len() uint {
+func (s Address) BitSize() uint {
 	return AddressBits
 }
 
-func (s SolidityAddress) Slot() common.Hash {
-	return s.SlotIndex
+func (s Address) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityAddress) WithSlot(slot common.Hash) Variable {
-	return &SolidityAddress{
-		SlotIndex: slot,
+func (s *Address) AtSlot(slot common.Hash) Variable {
+	return &Address{
+		slot: slot,
 		Offset:    s.Offset,
 	}
 }
 
-func (s *SolidityAddress) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
-	return &SolidityAddress{
-		SlotIndex: slot,
+func (s *Address) AtSlotOffset(slot common.Hash, offset uint) Variable {
+	return &Address{
+		slot: slot,
 		Offset:    offset,
 	}
 }
 
-// SolidityBool represents a boolean type in Solidity.
-type SolidityBool struct {
-	SlotIndex common.Hash // Storage slot where this boolean is stored
+// Bool represents a boolean type in Solidity.
+type Bool struct {
+	slot common.Hash // Storage slot where this boolean is stored
 
 	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
-func (s SolidityBool) Typ() SolidityTyp {
-	return BoolTy
-
+func (s Bool) Type() Type {
+	return TypeBool
 }
 
-func (s SolidityBool) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	v, err := f(s.SlotIndex)
+func (s Bool) Read(f SlotReader) (interface{}, error) {
+	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
 	}
@@ -316,45 +315,45 @@ func (s SolidityBool) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 }
 
-func (s SolidityBool) Len() uint {
+func (s Bool) BitSize() uint {
 	return BoolBits
 }
 
-func (s SolidityBool) Slot() common.Hash {
-	return s.SlotIndex
+func (s Bool) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityBool) WithSlot(slot common.Hash) Variable {
-	return &SolidityBool{
-		SlotIndex: slot,
+func (s *Bool) AtSlot(slot common.Hash) Variable {
+	return &Bool{
+		slot: slot,
 		Offset:    s.Offset,
 	}
 }
 
-func (s *SolidityBool) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
-	return &SolidityBool{
-		SlotIndex: slot,
+func (s *Bool) AtSlotOffset(slot common.Hash, offset uint) Variable {
+	return &Bool{
+		slot: slot,
 		Offset:    offset,
 	}
 }
 
-// SolidityString represents a dynamically-sized string type in Solidity.
+// String represents a dynamically-sized string type in Solidity.
 // Short strings (≤31 bytes) are stored inline in the slot.
 // Long strings (>31 bytes) are stored in separate slots with the slot calculated via keccak256.
-type SolidityString struct {
-	SlotIndex common.Hash // Storage slot where the string data or length is stored
+type String struct {
+	slot common.Hash // Storage slot where the string data or length is stored
 }
 
-func (s SolidityString) Typ() SolidityTyp {
-	return StringTy
+func (s String) Type() Type {
+	return TypeString
 }
 
 // Value calculate the string length of the current slot record
 // the length of the string exceeds 31 bytes (0x1f), and the entire slot stores the length of the string*2+1
 // the length of the string does not exceed 31 bytes, the rightmost bit of the entire slot stores the character length*2, and the leftmost stores the string content
 // if the last digit is odd then it is a long string, otherwise it is a short  string
-func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	data, err := f(s.SlotIndex)
+func (s String) Read(f SlotReader) (interface{}, error) {
+	data, err := f(s.slot)
 	if err != nil {
 		return nil, err
 	}
@@ -379,7 +378,7 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
 			slotNum.Div(length, big.NewInt(SlotSizeBits)).Add(slotNum, big.NewInt(1))
 		}
 
-		firstSlotIndex := crypto.Keccak256Hash(s.SlotIndex.Bytes())
+		firstSlotIndex := crypto.Keccak256Hash(s.slot.Bytes())
 
 		value, err := f(firstSlotIndex)
 		if err != nil {
@@ -428,40 +427,40 @@ func (s SolidityString) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 }
 
-func (s SolidityString) Len() uint {
+func (s String) BitSize() uint {
 	return SlotSizeBits
 }
 
-func (s SolidityString) Slot() common.Hash {
-	return s.SlotIndex
+func (s String) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityString) WithSlot(slot common.Hash) Variable {
-	return &SolidityString{
-		SlotIndex: slot,
+func (s *String) AtSlot(slot common.Hash) Variable {
+	return &String{
+		slot: slot,
 	}
 }
 
-func (s *SolidityString) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+func (s *String) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	// String type doesn't use offset, just update slot
-	return s.WithSlot(slot)
+	return s.AtSlot(slot)
 }
 
-// SolidityBytes represents a fixed-size bytes type in Solidity (bytes1, bytes2, ..., bytes32).
-type SolidityBytes struct {
-	SlotIndex common.Hash // Storage slot where this bytes value is stored
+// Bytes represents a fixed-size bytes type in Solidity (bytes1, bytes2, ..., bytes32).
+type Bytes struct {
+	slot common.Hash // Storage slot where this bytes value is stored
 
 	Length uint // Byte length of the bytes value (1 to 32)
 
 	Offset uint // Bit offset within the storage slot (for packed storage)
 }
 
-func (s SolidityBytes) Typ() SolidityTyp {
-	return BytesTy
+func (s Bytes) Type() Type {
+	return TypeBytes
 }
 
-func (s SolidityBytes) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	v, err := f(s.SlotIndex)
+func (s Bytes) Read(f SlotReader) (interface{}, error) {
+	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
 	}
@@ -477,321 +476,321 @@ func (s SolidityBytes) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 }
 
-func (s SolidityBytes) Len() uint {
+func (s Bytes) BitSize() uint {
 	return s.Length
 }
 
-func (s SolidityBytes) Slot() common.Hash {
-	return s.SlotIndex
+func (s Bytes) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityBytes) WithSlot(slot common.Hash) Variable {
-	return &SolidityBytes{
-		SlotIndex: slot,
+func (s *Bytes) AtSlot(slot common.Hash) Variable {
+	return &Bytes{
+		slot: slot,
 		Length:    s.Length,
 		Offset:    s.Offset,
 	}
 }
 
-func (s *SolidityBytes) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
-	return &SolidityBytes{
-		SlotIndex: slot,
+func (s *Bytes) AtSlotOffset(slot common.Hash, offset uint) Variable {
+	return &Bytes{
+		slot: slot,
 		Length:    s.Length,
 		Offset:    offset,
 	}
 }
 
-// SoliditySlice represents a dynamically-sized array type in Solidity (e.g., uint[], string[]).
+// Slice represents a dynamically-sized array type in Solidity (e.g., uint[], string[]).
 // The length is stored in the slot, and elements are stored starting at keccak256(slot).
-type SoliditySlice struct {
-	SlotIndex common.Hash // Storage slot where the array length is stored
+type Slice struct {
+	slot common.Hash // Storage slot where the array length is stored
 
-	UnitTyp Variable `json:"unit_typ"` // Type of the array elements
+	ElemType Variable `json:"elem_type"` // Type of the array elements
 }
 
-func (s SoliditySlice) Typ() SolidityTyp {
-	return SliceTy
+func (s Slice) Type() Type {
+	return TypeDynamicArray
 }
 
-func (s SoliditySlice) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	lengthBytes, err := f(s.SlotIndex)
+func (s Slice) Read(f SlotReader) (interface{}, error) {
+	lengthBytes, err := f(s.slot)
 	if err != nil {
 		return nil, err
 	}
 	length := common.BytesToHash(lengthBytes).Big().Uint64()
-	valueSlotIndex := crypto.Keccak256Hash(s.SlotIndex.Bytes())
+	valueSlotIndex := crypto.Keccak256Hash(s.slot.Bytes())
 
-	switch s.UnitTyp.Typ() {
-	case IntTy:
-		si, ok := s.UnitTyp.(*SolidityInt)
+	switch s.ElemType.Type() {
+	case TypeInt:
+		si, ok := s.ElemType.(*Int)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for IntTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeInt: %T", s.ElemType)
 		}
-		return IntSliceValue{
-			slotIndex:     valueSlotIndex,
-			length:        length,
-			uintBitLength: si.Length,
-			f:             f,
+		return IntArrayAccessor{
+			slot:     valueSlotIndex,
+			length:   length,
+			bitSize:  si.Length,
+			f:        f,
 		}, nil
-	case UintTy:
-		su, ok := s.UnitTyp.(*SolidityUint)
+	case TypeUint:
+		su, ok := s.ElemType.(*Uint)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for UintTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeUint: %T", s.ElemType)
 		}
-		return UintSliceValue{
-			slotIndex:     valueSlotIndex,
-			length:        length,
-			uintBitLength: su.Length,
-			f:             f,
+		return UintArrayAccessor{
+			slot:     valueSlotIndex,
+			length:   length,
+			bitSize:  su.Length,
+			f:        f,
 		}, nil
-	case BytesTy:
-		sb, ok := s.UnitTyp.(*SolidityBytes)
+	case TypeBytes:
+		sb, ok := s.ElemType.(*Bytes)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for BytesTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeBytes: %T", s.ElemType)
 		}
-		return BytesSliceValue{
-			slotIndex:     valueSlotIndex,
-			length:        length,
-			uintBitLength: sb.Length,
-			f:             f,
+		return BytesArrayAccessor{
+			slot:     valueSlotIndex,
+			length:   length,
+			bitSize:  sb.Length,
+			f:        f,
 		}, nil
-	case StructTy:
-		ss, ok := s.UnitTyp.(*SolidityStruct)
+	case TypeStruct:
+		ss, ok := s.ElemType.(*Struct)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for StructTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeStruct: %T", s.ElemType)
 		}
-		return StructSliceValue{
-			slotIndex:     valueSlotIndex,
-			length:        length,
-			fieldValueMap: ss.FieldValueMap,
-			f:             f,
+		return StructArrayAccessor{
+			slot:   valueSlotIndex,
+			length: length,
+			fields: ss.Fields,
+			f:      f,
 		}, nil
 
-	case BoolTy:
-		return BoolSliceValue{
-			slotIndex: valueSlotIndex,
-			length:    length,
-			f:         f,
+	case TypeBool:
+		return BoolArrayAccessor{
+			slot:   valueSlotIndex,
+			length: length,
+			f:      f,
 		}, nil
-	case StringTy:
-		return StringSliceValue{
-			slotIndex: valueSlotIndex,
-			length:    length,
-			f:         f,
+	case TypeString:
+		return StringArrayAccessor{
+			slot:   valueSlotIndex,
+			length: length,
+			f:      f,
 		}, nil
-	case AddressTy:
-		return AddressSliceValue{
-			slotIndex: valueSlotIndex,
-			length:    length,
-			f:         f,
+	case TypeAddress:
+		return AddressArrayAccessor{
+			slot:   valueSlotIndex,
+			length: length,
+			f:      f,
 		}, nil
-	case SliceTy:
-		ss, ok := s.UnitTyp.(*SoliditySlice)
+	case TypeDynamicArray:
+		ss, ok := s.ElemType.(*Slice)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for SliceTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeDynamicArray: %T", s.ElemType)
 		}
-		return ss.Value(f)
+		return ss.Read(f)
 
 	}
-	return nil, fmt.Errorf("unsupported unit type for slice: %v", s.UnitTyp.Typ())
+	return nil, fmt.Errorf("unsupported unit type for slice: %v", s.ElemType.Type())
 
 }
 
-func (s SoliditySlice) Len() uint {
+func (s Slice) BitSize() uint {
 	return SlotSizeBits
 }
 
-func (s SolidityMapping) Len() uint {
+func (s Mapping) BitSize() uint {
 	return SlotSizeBits
 }
 
-func (s SoliditySlice) Slot() common.Hash {
-	return s.SlotIndex
+func (s Slice) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SoliditySlice) WithSlot(slot common.Hash) Variable {
-	return &SoliditySlice{
-		SlotIndex: slot,
-		UnitTyp:   s.UnitTyp,
+func (s *Slice) AtSlot(slot common.Hash) Variable {
+	return &Slice{
+		slot: slot,
+		ElemType:   s.ElemType,
 	}
 }
 
-func (s *SoliditySlice) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+func (s *Slice) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	// Slice type doesn't use offset, just update slot
-	return s.WithSlot(slot)
+	return s.AtSlot(slot)
 }
 
-// SolidityArray represents a fixed-size array type in Solidity (e.g., uint[10], address[5]).
+// Array represents a fixed-size array type in Solidity (e.g., uint[10], address[5]).
 // The elements are stored consecutively starting from the slot.
-type SolidityArray struct {
-	SlotIndex common.Hash // Storage slot where the first element is stored
+type Array struct {
+	slot common.Hash // Storage slot where the first element is stored
 
-	UnitLength uint64 `json:"unit_length"` // Number of elements in the array
+	Size uint64 `json:"size"` // Number of elements in the array
 
-	UnitTyp Variable `json:"unit_typ"` // Type of the array elements
+	ElemType Variable `json:"elem_type"` // Type of the array elements
 }
 
-func (s SolidityArray) Typ() SolidityTyp {
-	return ArrayTy
+func (s Array) Type() Type {
+	return TypeFixedArray
 }
 
-func (s SolidityArray) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	switch s.UnitTyp.Typ() {
-	case IntTy:
-		si, ok := s.UnitTyp.(*SolidityInt)
+func (s Array) Read(f SlotReader) (interface{}, error) {
+	switch s.ElemType.Type() {
+	case TypeInt:
+		si, ok := s.ElemType.(*Int)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for IntTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeInt: %T", s.ElemType)
 		}
-		return IntSliceValue{
-			slotIndex:     s.SlotIndex,
-			length:        s.UnitLength,
-			uintBitLength: si.Length,
-			f:             f,
+		return IntArrayAccessor{
+			slot:    s.slot,
+			length:  s.Size,
+			bitSize: si.Length,
+			f:       f,
 		}, nil
-	case UintTy:
-		su, ok := s.UnitTyp.(*SolidityUint)
+	case TypeUint:
+		su, ok := s.ElemType.(*Uint)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for UintTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeUint: %T", s.ElemType)
 		}
-		return UintSliceValue{
-			slotIndex:     s.SlotIndex,
-			length:        s.UnitLength,
-			uintBitLength: su.Length,
-			f:             f,
+		return UintArrayAccessor{
+			slot:    s.slot,
+			length:  s.Size,
+			bitSize: su.Length,
+			f:       f,
 		}, nil
-	case BytesTy:
-		sb, ok := s.UnitTyp.(*SolidityBytes)
+	case TypeBytes:
+		sb, ok := s.ElemType.(*Bytes)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for BytesTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeBytes: %T", s.ElemType)
 		}
-		return BytesSliceValue{
-			slotIndex:     s.SlotIndex,
-			length:        s.UnitLength,
-			uintBitLength: sb.Length,
-			f:             f,
+		return BytesArrayAccessor{
+			slot:    s.slot,
+			length:  s.Size,
+			bitSize: sb.Length,
+			f:       f,
 		}, nil
-	case StructTy:
-		ss, ok := s.UnitTyp.(*SolidityStruct)
+	case TypeStruct:
+		ss, ok := s.ElemType.(*Struct)
 		if !ok {
-			return nil, fmt.Errorf("unexpected type for StructTy: %T", s.UnitTyp)
+			return nil, fmt.Errorf("unexpected type for TypeStruct: %T", s.ElemType)
 		}
-		return StructSliceValue{
-			slotIndex:     s.SlotIndex,
-			length:        s.UnitLength,
-			fieldValueMap: ss.FieldValueMap,
+		return StructArrayAccessor{
+			slot:     s.slot,
+			length:        s.Size,
+			fields: ss.Fields,
 			f:             f,
 		}, nil
 
-	case BoolTy:
-		return BoolSliceValue{
-			length:    s.UnitLength,
-			slotIndex: s.SlotIndex,
+	case TypeBool:
+		return BoolArrayAccessor{
+			length:    s.Size,
+			slot: s.slot,
 			f:         f,
 		}, nil
-	case StringTy:
-		return StringSliceValue{
-			length:    s.UnitLength,
-			slotIndex: s.SlotIndex,
+	case TypeString:
+		return StringArrayAccessor{
+			length:    s.Size,
+			slot: s.slot,
 			f:         f,
 		}, nil
-	case AddressTy:
-		return AddressSliceValue{
-			length:    s.UnitLength,
-			slotIndex: s.SlotIndex,
+	case TypeAddress:
+		return AddressArrayAccessor{
+			length:    s.Size,
+			slot: s.slot,
 			f:         f,
 		}, nil
 
 	}
 
-	return nil, fmt.Errorf("unsupported unit type for array: %v", s.UnitTyp.Typ())
+	return nil, fmt.Errorf("unsupported unit type for array: %v", s.ElemType.Type())
 
 }
 
-func (s SolidityArray) Len() uint {
-	return uint(s.UnitLength) * s.UnitTyp.Len()
+func (s Array) BitSize() uint {
+	return uint(s.Size) * s.ElemType.BitSize()
 }
 
-func (s SolidityArray) Slot() common.Hash {
-	return s.SlotIndex
+func (s Array) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityArray) WithSlot(slot common.Hash) Variable {
-	return &SolidityArray{
-		SlotIndex:  slot,
-		UnitLength: s.UnitLength,
-		UnitTyp:    s.UnitTyp,
+func (s *Array) AtSlot(slot common.Hash) Variable {
+	return &Array{
+		slot:     slot,
+		Size:     s.Size,
+		ElemType: s.ElemType,
 	}
 }
 
-func (s *SolidityArray) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+func (s *Array) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	// Array type doesn't use offset, just update slot
-	return s.WithSlot(slot)
+	return s.AtSlot(slot)
 }
 
-// SolidityStruct represents a struct type in Solidity.
+// Struct represents a struct type in Solidity.
 // Fields are stored consecutively in storage, potentially packed into fewer slots.
-type SolidityStruct struct {
-	SlotIndex common.Hash // Storage slot where the first field is stored
+type Struct struct {
+	slot common.Hash // Storage slot where the first field is stored
 
-	// FieldValueMap maps field names to their Variable representations.
+	// Fields maps field names to their Variable representations.
 	// The Slot() of each field is the offset from the struct's base slot.
-	FieldValueMap map[string]Variable
+	Fields map[string]Variable
 }
 
-func (s SolidityStruct) Typ() SolidityTyp {
-	return StructTy
+func (s Struct) Type() Type {
+	return TypeStruct
 }
 
-func (s SolidityStruct) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	return StructValue{
-		baseSlotIndex: s.SlotIndex,
-		fieldValueMap: s.FieldValueMap,
+func (s Struct) Read(f SlotReader) (interface{}, error) {
+	return StructAccessor{
+		baseSlot: s.slot,
+		fields: s.Fields,
 		f:             f,
 	}, nil
 
 }
 
-func (s SolidityStruct) Len() uint {
+func (s Struct) BitSize() uint {
 	var length uint
-	for _, v := range s.FieldValueMap {
-		length += v.Len()
+	for _, v := range s.Fields {
+		length += v.BitSize()
 	}
 	return length
 }
 
-func (s SolidityStruct) Slot() common.Hash {
-	return s.SlotIndex
+func (s Struct) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityStruct) WithSlot(slot common.Hash) Variable {
-	return &SolidityStruct{
-		SlotIndex:     slot,
-		FieldValueMap: s.FieldValueMap,
+func (s *Struct) AtSlot(slot common.Hash) Variable {
+	return &Struct{
+		slot:   slot,
+		Fields: s.Fields,
 	}
 }
 
-func (s *SolidityStruct) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+func (s *Struct) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	// Struct type doesn't use offset, just update slot
-	return s.WithSlot(slot)
+	return s.AtSlot(slot)
 }
 
-// SolidityMapping represents a mapping type in Solidity (e.g., mapping(address => uint)).
+// Mapping represents a mapping type in Solidity (e.g., mapping(address => uint)).
 // Values are stored at keccak256(encode(key) . slot) where . is concatenation.
-type SolidityMapping struct {
-	SlotIndex common.Hash // Storage slot of the mapping
+type Mapping struct {
+	slot common.Hash // Storage slot of the mapping
 
-	KeyTyp SolidityTyp // Type of the mapping key
+	KeyTyp Type // Type of the mapping key
 
 	ValueTyp Variable `json:"value_typ"` // Type of the mapping value
 }
 
-func (s SolidityMapping) Typ() SolidityTyp {
-	return MappingTy
+func (s Mapping) Type() Type {
+	return TypeMapping
 }
 
-func (s SolidityMapping) Value(f GetValueStorageAtFunc) (interface{}, error) {
-	m := MappingValue{
-		baseSlotIndex: s.SlotIndex,
+func (s Mapping) Read(f SlotReader) (interface{}, error) {
+	m := MappingAccessor{
+		baseSlot: s.slot,
 		keyTyp:        s.KeyTyp,
 		valueTyp:      s.ValueTyp,
 		f:             f,
@@ -800,19 +799,19 @@ func (s SolidityMapping) Value(f GetValueStorageAtFunc) (interface{}, error) {
 
 }
 
-func (s SolidityMapping) Slot() common.Hash {
-	return s.SlotIndex
+func (s Mapping) Slot() common.Hash {
+	return s.slot
 }
 
-func (s *SolidityMapping) WithSlot(slot common.Hash) Variable {
-	return &SolidityMapping{
-		SlotIndex: slot,
+func (s *Mapping) AtSlot(slot common.Hash) Variable {
+	return &Mapping{
+		slot: slot,
 		KeyTyp:    s.KeyTyp,
 		ValueTyp:  s.ValueTyp,
 	}
 }
 
-func (s *SolidityMapping) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
+func (s *Mapping) AtSlotOffset(slot common.Hash, offset uint) Variable {
 	// Mapping type doesn't use offset, just update slot
-	return s.WithSlot(slot)
+	return s.AtSlot(slot)
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// SolidityFixed represents a fixed-point number type in Solidity.
+// Fixed represents a fixed-point number type in Solidity.
 // Fixed-point numbers are useful for representing decimal values with precise precision.
 //
 // Solidity supports fixed-point types in the form fixedMxN where:
@@ -15,7 +15,7 @@ import (
 // - N is the number of fractional bits (0 to 80, must be <= M-8)
 //
 // Example: fixed8x1 has 8 total bits with 1 fractional bit (range: -12.8 to 12.7)
-type SolidityFixed struct {
+type Fixed struct {
 	SlotIndex common.Hash
 
 	// TotalBits is the total bit width (e.g., 8, 16, 32, 64, 128, 256)
@@ -27,12 +27,12 @@ type SolidityFixed struct {
 	Offset uint
 }
 
-func (s SolidityFixed) Typ() SolidityTyp {
-	return FixedTy
+func (s Fixed) Type() Type {
+	return TypeFixed
 }
 
 // Value decodes the fixed-point number from storage
-func (s SolidityFixed) Value(f GetValueStorageAtFunc) (interface{}, error) {
+func (s Fixed) Read(f SlotReader) (interface{}, error) {
 	data, err := f(s.SlotIndex)
 	if err != nil {
 		return nil, err
@@ -65,16 +65,16 @@ func (s SolidityFixed) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	return result.Text('f', int(s.FractionalBits)), nil
 }
 
-func (s SolidityFixed) Len() uint {
+func (s Fixed) BitSize() uint {
 	return s.TotalBits
 }
 
-func (s SolidityFixed) Slot() common.Hash {
+func (s Fixed) Slot() common.Hash {
 	return s.SlotIndex
 }
 
-func (s *SolidityFixed) WithSlot(slot common.Hash) Variable {
-	return &SolidityFixed{
+func (s *Fixed) AtSlot(slot common.Hash) Variable {
+	return &Fixed{
 		SlotIndex:      slot,
 		TotalBits:      s.TotalBits,
 		FractionalBits: s.FractionalBits,
@@ -82,8 +82,8 @@ func (s *SolidityFixed) WithSlot(slot common.Hash) Variable {
 	}
 }
 
-func (s *SolidityFixed) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
-	return &SolidityFixed{
+func (s *Fixed) AtSlotOffset(slot common.Hash, offset uint) Variable {
+	return &Fixed{
 		SlotIndex:      slot,
 		TotalBits:      s.TotalBits,
 		FractionalBits: s.FractionalBits,
@@ -91,11 +91,11 @@ func (s *SolidityFixed) WithSlotAndOffset(slot common.Hash, offset uint) Variabl
 	}
 }
 
-// SolidityFunction represents a function type in Solidity.
+// Function represents a function type in Solidity.
 // Functions are stored as a 24-byte value consisting of:
 // - address (20 bytes) - the contract address
 // - function selector (4 bytes) - the first 4 bytes of keccak256(function signature)
-type SolidityFunction struct {
+type Function struct {
 	SlotIndex common.Hash
 	Offset     uint
 }
@@ -107,12 +107,12 @@ type FunctionInfo struct {
 	Signature string          // Full function signature (if available)
 }
 
-func (s SolidityFunction) Typ() SolidityTyp {
-	return FunctionTy
+func (s Function) Type() Type {
+	return TypeFunction
 }
 
 // Value decodes the function from storage
-func (s SolidityFunction) Value(f GetValueStorageAtFunc) (interface{}, error) {
+func (s Function) Read(f SlotReader) (interface{}, error) {
 	data, err := f(s.SlotIndex)
 	if err != nil {
 		return nil, err
@@ -138,23 +138,23 @@ func (s SolidityFunction) Value(f GetValueStorageAtFunc) (interface{}, error) {
 	}, nil
 }
 
-func (s SolidityFunction) Len() uint {
+func (s Function) BitSize() uint {
 	return 192 // 24 bytes = 192 bits
 }
 
-func (s SolidityFunction) Slot() common.Hash {
+func (s Function) Slot() common.Hash {
 	return s.SlotIndex
 }
 
-func (s *SolidityFunction) WithSlot(slot common.Hash) Variable {
-	return &SolidityFunction{
+func (s *Function) AtSlot(slot common.Hash) Variable {
+	return &Function{
 		SlotIndex: slot,
 		Offset:    s.Offset,
 	}
 }
 
-func (s *SolidityFunction) WithSlotAndOffset(slot common.Hash, offset uint) Variable {
-	return &SolidityFunction{
+func (s *Function) AtSlotOffset(slot common.Hash, offset uint) Variable {
+	return &Function{
 		SlotIndex: slot,
 		Offset:    offset,
 	}

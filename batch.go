@@ -37,11 +37,11 @@ func (me MultiError) HasErrors() bool {
 	return len(me) > 0
 }
 
-// BatchGetValueFunc retrieves multiple storage values in a single batch
-type BatchGetValueFunc func(slots []common.Hash) (map[common.Hash][]byte, error)
+// BatchSlotReader retrieves multiple storage values in a single batch
+type BatchSlotReader func(slots []common.Hash) (map[common.Hash][]byte, error)
 
-// BatchGetStorageAt retrieves multiple storage slots in a single RPC call using batch requests
-func (c *Contract) BatchGetStorageAt(ctx context.Context, slots []common.Hash) (map[common.Hash][]byte, error) {
+// ReadSlotsBatch retrieves multiple storage slots in a single RPC call using batch requests
+func (c *Contract) ReadSlotsBatch(ctx context.Context, slots []common.Hash) (map[common.Hash][]byte, error) {
 	if err := c.initClient(); err != nil {
 		return nil, err
 	}
@@ -99,8 +99,8 @@ func (c *Contract) BatchGetStorageAt(ctx context.Context, slots []common.Hash) (
 	return results, nil
 }
 
-// BatchGetStorageAtRPC retrieves multiple storage slots using ethclient batch functionality
-func (c *Contract) BatchGetStorageAtRPC(ctx context.Context, slots []common.Hash) (map[common.Hash][]byte, error) {
+// ReadSlotsParallel retrieves multiple storage slots using ethclient batch functionality
+func (c *Contract) ReadSlotsParallel(ctx context.Context, slots []common.Hash) (map[common.Hash][]byte, error) {
 	if err := c.initClient(); err != nil {
 		return nil, err
 	}
@@ -148,21 +148,21 @@ func (c *Contract) BatchGetStorageAtRPC(ctx context.Context, slots []common.Hash
 }
 
 // FieldsBatch retrieves all struct fields in a single batch call
-func (s StructValue) FieldsBatch(ctx context.Context, contract *Contract) (map[string]interface{}, error) {
-	slots := make([]common.Hash, 0, len(s.fieldValueMap))
+func (s StructAccessor) FieldsBatch(ctx context.Context, contract *Contract) (map[string]interface{}, error) {
+	slots := make([]common.Hash, 0, len(s.fields))
 	slotToField := make(map[common.Hash]string)
 
-	for name, field := range s.fieldValueMap {
+	for name, field := range s.fields {
 		// Calculate the actual slot for this field
 		slotIndex := new(big.Int)
-		slotIndex.Add(s.baseSlotIndex.Big(), field.Slot().Big())
+		slotIndex.Add(s.baseSlot.Big(), field.Slot().Big())
 		slot := common.BigToHash(slotIndex)
 
 		slots = append(slots, slot)
 		slotToField[slot] = name
 	}
 
-	results, err := contract.BatchGetStorageAt(ctx, slots)
+	results, err := contract.ReadSlotsBatch(ctx, slots)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +170,7 @@ func (s StructValue) FieldsBatch(ctx context.Context, contract *Contract) (map[s
 	values := make(map[string]interface{})
 	for slot := range results {
 		fieldName := slotToField[slot]
-		fieldVar := s.fieldValueMap[fieldName]
+		fieldVar := s.fields[fieldName]
 
 		// Create GetValueFunc from the batch data
 		f := func(s common.Hash) ([]byte, error) {
@@ -178,12 +178,12 @@ func (s StructValue) FieldsBatch(ctx context.Context, contract *Contract) (map[s
 				return val, nil
 			}
 			// Fallback to direct RPC if not in batch results
-			return contract.GetStorageAt(s)
+			return contract.ReadSlot(s)
 		}
 
 		// Use WithSlot to set the correct slot and get value
-		newField := fieldVar.WithSlot(slot)
-		value, err := newField.Value(f)
+		newField := fieldVar.AtSlot(slot)
+		value, err := newField.Read(f)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get value for field %s: %w", fieldName, err)
 		}
@@ -209,7 +209,7 @@ func NewBatchClient(rpcNode string) (*BatchClient, error) {
 }
 
 // BatchGetStorageAt retrieves multiple storage slots concurrently
-func (bc *BatchClient) BatchGetStorageAt(ctx context.Context, contractAddr common.Address, slots []common.Hash) (map[common.Hash][]byte, error) {
+func (bc *BatchClient) ReadSlotsBatch(ctx context.Context, contractAddr common.Address, slots []common.Hash) (map[common.Hash][]byte, error) {
 	results := make(map[common.Hash][]byte)
 	var wg sync.WaitGroup
 	var mu sync.Mutex

@@ -9,23 +9,23 @@ import (
 	"strings"
 )
 
-// MappingValueI is an interface for accessing mapping values by key.
-type MappingValueI interface {
-	Key(k string) (interface{}, error)
+// MappingReader is an interface for accessing mapping values by key.
+type MappingReader interface {
+	At(k string) (interface{}, error)
 	String() string
 }
 
-// MappingValue represents a decoded Solidity mapping value.
-// Values can be accessed by key using the Key method.
+// MappingAccessor represents a decoded Solidity mapping value.
+// Values can be accessed by key using the At method.
 // The storage location is calculated as keccak256(encode(key) . slot).
-type MappingValue struct {
-	baseSlotIndex common.Hash // Base storage slot of the mapping
+type MappingAccessor struct {
+	baseSlot common.Hash // Base storage slot of the mapping
 
-	keyTyp SolidityTyp // Type of the mapping key
+	keyTyp Type // Type of the mapping key
 
 	valueTyp Variable // Type of the mapping value
 
-	f GetValueStorageAtFunc // Function to read storage
+	f SlotReader // Function to read storage
 }
 
 // Key retrieves the value associated with the given key in the mapping.
@@ -34,19 +34,19 @@ type MappingValue struct {
 //   - address: hex string with or without 0x prefix
 //   - bytes/string: raw bytes
 // Returns an error if the key type is not supported or encoding fails.
-func (m MappingValue) Key(k string) (interface{}, error) {
+func (m MappingAccessor) Key(k string) (interface{}, error) {
 	var keyByte []byte
 	var err error
 	switch m.keyTyp {
-	case UintTy:
+	case TypeUint:
 		keyByte, err = encodeUintString(k)
-	case IntTy:
+	case TypeInt:
 		keyByte, err = encodeIntString(k)
-	case BytesTy:
+	case TypeBytes:
 		keyByte = encodeByteString(k)
-	case StringTy:
+	case TypeString:
 		keyByte = []byte(k)
-	case AddressTy:
+	case TypeAddress:
 		keyByte, err = encodeHexString(k)
 	default:
 		return nil, fmt.Errorf(ErrInvalidKeyType, m.keyTyp)
@@ -57,16 +57,16 @@ func (m MappingValue) Key(k string) (interface{}, error) {
 		return nil, err
 	}
 
-	slotIndex := crypto.Keccak256Hash(keyByte, m.baseSlotIndex.Bytes())
+	slotIndex := crypto.Keccak256Hash(keyByte, m.baseSlot.Bytes())
 
 	// Use WithSlot to create a copy with the new slot index (no reflection needed)
-	newValueTyp := m.valueTyp.WithSlot(slotIndex)
-	return newValueTyp.Value(m.f)
+	newValueTyp := m.valueTyp.AtSlot(slotIndex)
+	return newValueTyp.Read(m.f)
 
 }
 
-func (m MappingValue) String() string {
-	return fmt.Sprintf("mapping{key:%s,value:%s}", m.keyTyp, m.valueTyp.Typ())
+func (m MappingAccessor) String() string {
+	return fmt.Sprintf("mapping{key:%s,value:%s}", m.keyTyp, m.valueTyp.Type())
 }
 
 func encodeHexString(v string) ([]byte, error) {
