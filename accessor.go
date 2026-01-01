@@ -3,7 +3,11 @@ package storagescan
 import (
 	"fmt"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
+	"strconv"
+	"strings"
+	"sync"
 )
 
 // ArrayAccessor is an interface for accessing array/slice elements by index.
@@ -303,5 +307,217 @@ func (s StructArrayAccessor) String() string {
 		values = append(values, v)
 	}
 	return fmt.Sprintf("%v", values)
+
+}
+
+// StructReader is an interface for accessing struct field values.
+type StructReader interface {
+	Field(f string) (interface{}, error)
+	String() string
+}
+
+// StructAccessor represents a decoded Solidity struct value.
+// Fields can be accessed by name using the Field method.
+type StructAccessor struct {
+	baseSlot common.Hash // Base storage slot of the struct
+
+	fields map[string]Variable // Map of field names to their Variable representations
+
+	f SlotReader // Function to read storage
+}
+
+// Field retrieves the value of a struct field by name.
+// Returns an error if the field name is not found.
+func (s StructAccessor) Field(fd string) (interface{}, error) {
+	fieldValue, ok := s.fields[fd]
+	if !ok {
+		return nil, fmt.Errorf(ErrFieldNotFound, fd)
+	}
+
+	// Calculate new slot index
+	slotIndex := new(big.Int)
+	slotIndex.Add(s.baseSlot.Big(), fieldValue.Slot().Big())
+
+	// Use WithSlot to create a copy with the new slot index (no reflection needed)
+	newField := fieldValue.AtSlot(common.BigToHash(slotIndex))
+	return newField.Read(s.f)
+
+}
+
+func (s StructAccessor) String() string {
+	var fString string
+	for fieldName := range s.fields {
+		v, err := s.Field(fieldName)
+		if err != nil {
+			fString += fmt.Sprintf("%v:<error: %v> ", fieldName, err)
+			continue
+		}
+		fString += fmt.Sprintf("%v:%v ", fieldName, v)
+	}
+	return "struct{" + strings.TrimRight(fString, " ") + "}"
+}
+
+// FieldsConcurrent retrieves all struct fields concurrently
+// maxConcurrency limits the number of concurrent goroutines (0 for unlimited)
+func (s StructAccessor) FieldsConcurrent(maxConcurrency int) (map[string]interface{}, error) {
+	type result struct {
+		name  string
+		value interface{}
+		err   error
+	}
+
+	resultCh := make(chan result, len(s.fields))
+	sem := make(chan struct{}, maxConcurrency)
+	if maxConcurrency <= 0 {
+		sem = make(chan struct{}, len(s.fields)) // No limit
+	}
+
+	var wg sync.WaitGroup
+	for fieldName := range s.fields {
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			sem <- struct{}{}        // Acquire semaphore
+			defer func() { <-sem }() // Release semaphore
+
+			value, err := s.Field(name)
+			resultCh <- result{name: name, value: value, err: err}
+		}(fieldName)
+	}
+
+	go func() {
+		wg.Wait()
+		close(resultCh)
+	}()
+
+	results := make(map[string]interface{})
+	var firstErr error
+	for r := range resultCh {
+		if r.err != nil && firstErr == nil {
+			firstErr = r.err
+		}
+		results[r.name] = r.value
+	}
+
+	if firstErr != nil {
+		return results, firstErr
+	}
+	return results, nil
+}
+
+// FieldsConcurrentWithLimit retrieves all struct fields concurrently with a default concurrency limit of 10
+func (s StructAccessor) FieldsConcurrentWithLimit() (map[string]interface{}, error) {
+	return s.FieldsConcurrent(10)
+}
+
+// MappingReader is an interface for accessing mapping values by key.
+type MappingReader interface {
+	At(k string) (interface{}, error)
+	String() string
+}
+
+// MappingAccessor represents a decoded Solidity mapping value.
+// Values can be accessed by key using the At method.
+// The storage location is calculated as keccak256(encode(key) . slot).
+type MappingAccessor struct {
+	baseSlot common.Hash // Base storage slot of the mapping
+
+	keyTyp Type // Type of the mapping key
+
+	valueTyp Variable // Type of the mapping value
+
+	f SlotReader // Function to read storage
+}
+
+// Key retrieves the value associated with the given key in the mapping.
+// The key string is encoded based on the key type:
+//   - uint/int: decimal string representation
+//   - address: hex string with or without 0x prefix
+//   - bytes/string: raw bytes
+// Returns an error if the key type is not supported or encoding fails.
+func (m MappingAccessor) Key(k string) (interface{}, error) {
+	var keyByte []byte
+	var err error
+	switch m.keyTyp {
+	case TypeUint:
+		keyByte, err = encodeUintString(k)
+	case TypeInt:
+		keyByte, err = encodeIntString(k)
+	case TypeBytes:
+		keyByte = encodeByteString(k)
+	case TypeString:
+		keyByte = []byte(k)
+	case TypeAddress:
+		keyByte, err = encodeHexString(k)
+	default:
+		return nil, fmt.Errorf(ErrInvalidKeyType, m.keyTyp)
+
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	slotIndex := crypto.Keccak256Hash(keyByte, m.baseSlot.Bytes())
+
+	// Use WithSlot to create a copy with the new slot index (no reflection needed)
+	newValueTyp := m.valueTyp.AtSlot(slotIndex)
+	return newValueTyp.Read(m.f)
+
+}
+
+func (m MappingAccessor) String() string {
+	return fmt.Sprintf("mapping{key:%s,value:%s}", m.keyTyp, m.valueTyp.Type())
+}
+
+func encodeHexString(v string) ([]byte, error) {
+	b := common.FromHex(v)
+	if len(b) == 0 {
+		return nil, fmt.Errorf("invalid hex string: %s", v)
+	}
+	return common.RightPadBytes(b, 32), nil
+}
+
+func encodeByteString(v string) []byte {
+	if strings.Contains(v, "0x") {
+		return common.RightPadBytes(common.FromHex(v), 32)
+	} else {
+		return common.RightPadBytes([]byte(v), 32)
+	}
+
+}
+
+func encodeUintString(v string) ([]byte, error) {
+	if strings.Contains(v, "0x") {
+		return encodeHexString(v)
+	} else {
+		bn := new(big.Int)
+		// SetString returns (*big.Int, bool) - the bool indicates success
+		_, ok := bn.SetString(v, 10)
+		if !ok {
+			return nil, fmt.Errorf("invalid uint string: %s", v)
+		}
+		return common.BigToHash(bn).Bytes(), nil
+	}
+
+}
+
+func encodeIntString(c string) ([]byte, error) {
+	intVar, err := strconv.ParseInt(c, 0, 64)
+	if err != nil {
+		return nil, fmt.Errorf("parse int failed: %w", err)
+	}
+	if intVar < 0 {
+		// invert and add 1
+		bs := common.BigToHash(big.NewInt(intVar)).Bytes()
+		ub := make([]byte, 0)
+		for _, tb := range bs {
+			ub = append(ub, ^tb)
+		}
+		rb := new(big.Int).SetBytes(ub)
+		return rb.Add(rb, big.NewInt(1)).Bytes(), nil
+	} else {
+		return common.BigToHash(big.NewInt(intVar)).Bytes(), nil
+	}
 
 }
