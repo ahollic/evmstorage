@@ -20,7 +20,7 @@ func (s Int) Type() Type {
 	return TypeInt
 }
 
-func (s Int) Read(f SlotReader) (interface{}, error) {
+func (s Int) Read(f SlotReader) (any, error) {
 	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
@@ -92,7 +92,7 @@ func (s Uint) Type() Type {
 	return TypeUint
 }
 
-func (s Uint) Read(f SlotReader) (interface{}, error) {
+func (s Uint) Read(f SlotReader) (any, error) {
 	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
@@ -149,7 +149,7 @@ func (s Address) Type() Type {
 	return TypeAddress
 }
 
-func (s Address) Read(f SlotReader) (interface{}, error) {
+func (s Address) Read(f SlotReader) (any, error) {
 	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
@@ -198,7 +198,7 @@ func (s Bool) Type() Type {
 	return TypeBool
 }
 
-func (s Bool) Read(f SlotReader) (interface{}, error) {
+func (s Bool) Read(f SlotReader) (any, error) {
 	v, err := f(s.slot)
 	if err != nil {
 		return nil, err
@@ -251,7 +251,7 @@ func (s String) Type() Type {
 // the length of the string exceeds 31 bytes (0x1f), and the entire slot stores the length of the string*2+1
 // the length of the string does not exceed 31 bytes, the rightmost bit of the entire slot stores the character length*2, and the leftmost stores the string content
 // if the last digit is odd then it is a long string, otherwise it is a short  string
-func (s String) Read(f SlotReader) (interface{}, error) {
+func (s String) Read(f SlotReader) (any, error) {
 	data, err := f(s.slot)
 	if err != nil {
 		return nil, err
@@ -358,7 +358,7 @@ func (s Bytes) Type() Type {
 	return TypeBytes
 }
 
-func (s Bytes) Read(f SlotReader) (interface{}, error) {
+func (s Bytes) Read(f SlotReader) (any, error) {
 	v, err := f(s.slot)
 	if err != nil {
 		return nil, err

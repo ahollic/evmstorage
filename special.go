@@ -32,7 +32,7 @@ func (s Fixed) Type() Type {
 }
 
 // Value decodes the fixed-point number from storage
-func (s Fixed) Read(f SlotReader) (interface{}, error) {
+func (s Fixed) Read(f SlotReader) (any, error) {
 	data, err := f(s.SlotIndex)
 	if err != nil {
 		return nil, err
@@ -112,7 +112,7 @@ func (s Function) Type() Type {
 }
 
 // Value decodes the function from storage
-func (s Function) Read(f SlotReader) (interface{}, error) {
+func (s Function) Read(f SlotReader) (any, error) {
 	data, err := f(s.SlotIndex)
 	if err != nil {
 		return nil, err

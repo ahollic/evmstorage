@@ -12,7 +12,13 @@ import (
 
 // ArrayAccessor is an interface for accessing array/slice elements by index.
 type ArrayAccessor interface {
-	At(i uint64) (interface{}, error)
+	// Len returns the number of elements in the array.
+	Len() uint64
+
+	// At retrieves the element at the given index.
+	At(i uint64) (any, error)
+
+	// String returns a string representation of the array.
 	String() string
 }
 
@@ -27,7 +33,11 @@ type UintArrayAccessor struct {
 	f SlotReader // Function to read storage
 }
 
-func (s UintArrayAccessor) At(i uint64) (interface{}, error) {
+func (s UintArrayAccessor) Len() uint64 {
+	return s.length
+}
+
+func (s UintArrayAccessor) At(i uint64) (any, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
@@ -49,7 +59,7 @@ func (s UintArrayAccessor) At(i uint64) (interface{}, error) {
 }
 
 func (s UintArrayAccessor) String() string {
-	values := make([]interface{}, 0, s.length)
+	values := make([]any, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
 		v, err := s.At(i)
 		if err != nil {
@@ -72,7 +82,11 @@ type IntArrayAccessor struct {
 	f SlotReader
 }
 
-func (s IntArrayAccessor) At(i uint64) (interface{}, error) {
+func (s IntArrayAccessor) Len() uint64 {
+	return s.length
+}
+
+func (s IntArrayAccessor) At(i uint64) (any, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
@@ -94,7 +108,7 @@ func (s IntArrayAccessor) At(i uint64) (interface{}, error) {
 }
 
 func (s IntArrayAccessor) String() string {
-	values := make([]interface{}, 0, s.length)
+	values := make([]any, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
 		v, err := s.At(i)
 		if err != nil {
@@ -113,7 +127,11 @@ type StringArrayAccessor struct {
 	f         SlotReader
 }
 
-func (s StringArrayAccessor) At(i uint64) (interface{}, error) {
+func (s StringArrayAccessor) Len() uint64 {
+	return s.length
+}
+
+func (s StringArrayAccessor) At(i uint64) (any, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
@@ -127,7 +145,7 @@ func (s StringArrayAccessor) At(i uint64) (interface{}, error) {
 }
 
 func (s StringArrayAccessor) String() string {
-	values := make([]interface{}, 0, s.length)
+	values := make([]any, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
 		v, err := s.At(i)
 		if err != nil {
@@ -146,7 +164,11 @@ type BoolArrayAccessor struct {
 	f         SlotReader
 }
 
-func (b BoolArrayAccessor) At(i uint64) (interface{}, error) {
+func (b BoolArrayAccessor) Len() uint64 {
+	return b.length
+}
+
+func (b BoolArrayAccessor) At(i uint64) (any, error) {
 	if i >= b.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, b.length)
 	}
@@ -168,7 +190,7 @@ func (b BoolArrayAccessor) At(i uint64) (interface{}, error) {
 }
 
 func (b BoolArrayAccessor) String() string {
-	values := make([]interface{}, 0, b.length)
+	values := make([]any, 0, b.length)
 	for i := uint64(0); i < b.length; i++ {
 		v, err := b.At(i)
 		if err != nil {
@@ -187,7 +209,11 @@ type AddressArrayAccessor struct {
 	f         SlotReader
 }
 
-func (a AddressArrayAccessor) At(i uint64) (interface{}, error) {
+func (a AddressArrayAccessor) Len() uint64 {
+	return a.length
+}
+
+func (a AddressArrayAccessor) At(i uint64) (any, error) {
 	if i >= a.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, a.length)
 	}
@@ -201,7 +227,7 @@ func (a AddressArrayAccessor) At(i uint64) (interface{}, error) {
 }
 
 func (a AddressArrayAccessor) String() string {
-	values := make([]interface{}, 0, a.length)
+	values := make([]any, 0, a.length)
 	for i := uint64(0); i < a.length; i++ {
 		v, err := a.At(i)
 		if err != nil {
@@ -224,7 +250,11 @@ type BytesArrayAccessor struct {
 	f SlotReader
 }
 
-func (b BytesArrayAccessor) At(i uint64) (interface{}, error) {
+func (b BytesArrayAccessor) Len() uint64 {
+	return b.length
+}
+
+func (b BytesArrayAccessor) At(i uint64) (any, error) {
 	if i >= b.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, b.length)
 	}
@@ -245,7 +275,7 @@ func (b BytesArrayAccessor) At(i uint64) (interface{}, error) {
 }
 
 func (b BytesArrayAccessor) String() string {
-	values := make([]interface{}, 0, b.length)
+	values := make([]any, 0, b.length)
 	for i := uint64(0); i < b.length; i++ {
 		v, err := b.At(i)
 		if err != nil {
@@ -280,7 +310,11 @@ func (s *StructArrayAccessor) maxSlotCount() uint64 {
 	return s.structSlotCount
 }
 
-func (s StructArrayAccessor) At(i uint64) (interface{}, error) {
+func (s StructArrayAccessor) Len() uint64 {
+	return s.length
+}
+
+func (s StructArrayAccessor) At(i uint64) (any, error) {
 	if i >= s.length {
 		return nil, fmt.Errorf(ErrIndexOutOfBounds, i, s.length)
 	}
@@ -297,7 +331,7 @@ func (s StructArrayAccessor) At(i uint64) (interface{}, error) {
 }
 
 func (s StructArrayAccessor) String() string {
-	values := make([]interface{}, 0, s.length)
+	values := make([]any, 0, s.length)
 	for i := uint64(0); i < s.length; i++ {
 		v, err := s.At(i)
 		if err != nil {
@@ -312,7 +346,13 @@ func (s StructArrayAccessor) String() string {
 
 // StructReader is an interface for accessing struct field values.
 type StructReader interface {
-	Field(f string) (interface{}, error)
+	// Fields returns the names of all fields in the struct.
+	Fields() []string
+
+	// Field retrieves the value of a struct field by name.
+	Field(f string) (any, error)
+
+	// String returns a string representation of the struct.
 	String() string
 }
 
@@ -326,9 +366,18 @@ type StructAccessor struct {
 	f SlotReader // Function to read storage
 }
 
+// Fields returns the names of all fields in the struct.
+func (s StructAccessor) Fields() []string {
+	names := make([]string, 0, len(s.fields))
+	for name := range s.fields {
+		names = append(names, name)
+	}
+	return names
+}
+
 // Field retrieves the value of a struct field by name.
 // Returns an error if the field name is not found.
-func (s StructAccessor) Field(fd string) (interface{}, error) {
+func (s StructAccessor) Field(fd string) (any, error) {
 	fieldValue, ok := s.fields[fd]
 	if !ok {
 		return nil, fmt.Errorf(ErrFieldNotFound, fd)
@@ -359,10 +408,10 @@ func (s StructAccessor) String() string {
 
 // FieldsConcurrent retrieves all struct fields concurrently
 // maxConcurrency limits the number of concurrent goroutines (0 for unlimited)
-func (s StructAccessor) FieldsConcurrent(maxConcurrency int) (map[string]interface{}, error) {
+func (s StructAccessor) FieldsConcurrent(maxConcurrency int) (map[string]any, error) {
 	type result struct {
 		name  string
-		value interface{}
+		value any
 		err   error
 	}
 
@@ -390,7 +439,7 @@ func (s StructAccessor) FieldsConcurrent(maxConcurrency int) (map[string]interfa
 		close(resultCh)
 	}()
 
-	results := make(map[string]interface{})
+	results := make(map[string]any)
 	var firstErr error
 	for r := range resultCh {
 		if r.err != nil && firstErr == nil {
@@ -406,13 +455,19 @@ func (s StructAccessor) FieldsConcurrent(maxConcurrency int) (map[string]interfa
 }
 
 // FieldsConcurrentWithLimit retrieves all struct fields concurrently with a default concurrency limit of 10
-func (s StructAccessor) FieldsConcurrentWithLimit() (map[string]interface{}, error) {
+func (s StructAccessor) FieldsConcurrentWithLimit() (map[string]any, error) {
 	return s.FieldsConcurrent(10)
 }
 
 // MappingReader is an interface for accessing mapping values by key.
 type MappingReader interface {
-	At(k string) (interface{}, error)
+	// KeyType returns the type of the mapping key.
+	KeyType() Type
+
+	// At retrieves the value associated with the given key.
+	At(k string) (any, error)
+
+	// String returns a string representation of the mapping.
 	String() string
 }
 
@@ -429,13 +484,18 @@ type MappingAccessor struct {
 	f SlotReader // Function to read storage
 }
 
-// Key retrieves the value associated with the given key in the mapping.
+// KeyType returns the type of the mapping key.
+func (m MappingAccessor) KeyType() Type {
+	return m.keyTyp
+}
+
+// At retrieves the value associated with the given key in the mapping.
 // The key string is encoded based on the key type:
 //   - uint/int: decimal string representation
 //   - address: hex string with or without 0x prefix
 //   - bytes/string: raw bytes
 // Returns an error if the key type is not supported or encoding fails.
-func (m MappingAccessor) Key(k string) (interface{}, error) {
+func (m MappingAccessor) At(k string) (any, error) {
 	var keyByte []byte
 	var err error
 	switch m.keyTyp {

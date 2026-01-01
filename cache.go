@@ -190,7 +190,7 @@ func NewCachedContract(contract *Contract, maxCacheSize int, ttl time.Duration) 
 }
 
 // GetVariableValue retrieves a variable value using caching
-func (cc *CachedContract) ReadVariable(name string) (interface{}, error) {
+func (cc *CachedContract) ReadVariable(name string) (any, error) {
 	cc.Contract.varsMu.RLock()
 	defer cc.Contract.varsMu.RUnlock()
 
@@ -202,7 +202,7 @@ func (cc *CachedContract) ReadVariable(name string) (interface{}, error) {
 }
 
 // GetVariableValueCached retrieves a variable with explicit caching
-func (cc *CachedContract) GetVariableValueCached(ctx context.Context, name string) (interface{}, error) {
+func (cc *CachedContract) GetVariableValueCached(ctx context.Context, name string) (any, error) {
 	cc.Contract.varsMu.RLock()
 	defer cc.Contract.varsMu.RUnlock()
 

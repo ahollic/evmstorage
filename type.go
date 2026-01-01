@@ -17,7 +17,7 @@ type Variable interface {
 
 	// Read retrieves and decodes the value of this variable from storage.
 	// The returned value is the decoded Go representation of the Solidity value.
-	Read(f SlotReader) (interface{}, error)
+	Read(f SlotReader) (any, error)
 
 	// BitSize returns the bit length of this variable.
 	BitSize() uint

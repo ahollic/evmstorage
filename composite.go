@@ -18,7 +18,7 @@ func (s Slice) Type() Type {
 	return TypeDynamicArray
 }
 
-func (s Slice) Read(f SlotReader) (interface{}, error) {
+func (s Slice) Read(f SlotReader) (any, error) {
 	lengthBytes, err := f(s.slot)
 	if err != nil {
 		return nil, err
@@ -136,7 +136,7 @@ func (s Array) Type() Type {
 	return TypeFixedArray
 }
 
-func (s Array) Read(f SlotReader) (interface{}, error) {
+func (s Array) Read(f SlotReader) (any, error) {
 	switch s.ElemType.Type() {
 	case TypeInt:
 		si, ok := s.ElemType.(*Int)
@@ -243,7 +243,7 @@ func (s Struct) Type() Type {
 	return TypeStruct
 }
 
-func (s Struct) Read(f SlotReader) (interface{}, error) {
+func (s Struct) Read(f SlotReader) (any, error) {
 	return StructAccessor{
 		baseSlot: s.slot,
 		fields: s.Fields,
@@ -290,7 +290,7 @@ func (s Mapping) Type() Type {
 	return TypeMapping
 }
 
-func (s Mapping) Read(f SlotReader) (interface{}, error) {
+func (s Mapping) Read(f SlotReader) (any, error) {
 	m := MappingAccessor{
 		baseSlot: s.slot,
 		keyTyp:        s.KeyTyp,

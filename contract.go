@@ -92,7 +92,7 @@ func (c *Contract) LoadLayout(layOutJson string) (err error) {
 
 // ReadVariable retrieves the current value of a contract storage variable.
 // Returns an error if the variable name is not found.
-func (c *Contract) ReadVariable(name string) (interface{}, error) {
+func (c *Contract) ReadVariable(name string) (any, error) {
 	c.varsMu.RLock()
 	defer c.varsMu.RUnlock()
 
